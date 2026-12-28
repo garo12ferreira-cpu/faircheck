@@ -4,7 +4,7 @@ import { auth } from "@clerk/nextjs/server";
 import { AUDITS_TABLE, supabaseAdmin } from "@/lib/supabase";
 
 // The user id always comes from the signed-in session, never from the URL,
-// so nobody can read or delete someone else's scans.
+// so nobody can read or delete someone else's audits.
 
 export async function GET() {
   const { userId } = await auth();
@@ -40,7 +40,7 @@ export async function DELETE(req: Request) {
   const { error } = await db.from(AUDITS_TABLE).delete().eq("id", id).eq("user_id", userId);
   if (error) {
     console.error("Supabase delete failed:", error.message);
-    return NextResponse.json({ error: "Couldn't delete that scan." }, { status: 500 });
+    return NextResponse.json({ error: "Couldn't delete that audit." }, { status: 500 });
   }
   return NextResponse.json({ ok: true });
 }

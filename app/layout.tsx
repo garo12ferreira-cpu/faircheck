@@ -8,9 +8,9 @@ import "@fontsource/ibm-plex-mono/600.css";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "FairCheck: find bias in your code before it ships",
+  title: "FairCheck: find what is costing you clients",
   description:
-    "FairCheck reviews your code, UI text and datasets for bias and shows you, line by line, what to change.",
+    "FairCheck audits your website, adverts and sales material for bias and other problems that lose clients, and shows you where they are and how to fix them.",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

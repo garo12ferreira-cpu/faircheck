@@ -1,64 +1,67 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { UserButton, useUser } from "@clerk/nextjs";
 
 import { Logo } from "@/components/Logo";
-import { ReportView } from "@/components/ReportView";
-import { buildProfile, inspectColumns, parseCsv, pickPositive, type ColumnSuggestions, type ParsedCsv } from "@/lib/scanner/dataset";
-import { EXAMPLE_CODE, EXAMPLE_PYTHON, EXAMPLE_TEXT, exampleCsv } from "@/lib/scanner/examples";
-import type { ScanMode, ScanReport } from "@/lib/scanner/types";
+import { Report } from "@/components/Report";
+import { ACCEPTED, extractFile } from "@/lib/audit/extract";
+import { AD_PLATFORMS, SALES_KINDS, SECTORS, type AdPlatform, type AuditReport, type SalesKind, type Sector } from "@/lib/audit/types";
 
 type Audit = { id: string; input_text: string; result: string; bias_score: string; created_at: string };
+type Ad = { id: number; name: string; platform: AdPlatform; text: string; targeting: string };
+type Doc = { id: number; name: string; kind: SalesKind; text: string };
 
-const MAX_CHARS = 200_000;
-const MAX_CSV_BYTES = 50 * 1024 * 1024;
-
-const MODES: { key: ScanMode; label: string; blurb: string }[] = [
-  { key: "code", label: "Code", blurb: "Logic, validation, data models and ML pipelines." },
-  { key: "text", label: "Text and names", blurb: "Interface copy, form fields, docs, comments and variable names." },
-  { key: "dataset", label: "Dataset", blurb: "A CSV of training or test data. It's read in your browser; only totals are sent."  },
-];
-
-const MODE_NAME: Record<ScanMode, string> = { code: "Code", text: "Interface text", dataset: "Dataset" };
-
-function parseStored(a: Audit): ScanReport | null {
+function parseStored(a: Audit): AuditReport | null {
   try {
     const r = JSON.parse(a.result);
-    return r && r.version === 2 ? (r as ScanReport) : null;
+    return r?.version === 3 ? (r as AuditReport) : null;
   } catch {
     return null;
   }
 }
 
+/** Reports from the earlier versions of FairCheck are JSON or plain text. */
+function oldSummary(a: Audit): string {
+  try {
+    const r = JSON.parse(a.result);
+    const list = Array.isArray(r?.findings) ? r.findings.map((f: { title?: string; suggestion?: string }) => `• ${f.title ?? ""}\n  ${f.suggestion ?? ""}`).join("\n") : "";
+    return `${r?.summary ?? ""}\n\n${list}`.trim() || a.result;
+  } catch {
+    return a.result;
+  }
+}
+
+function guessKind(name: string): SalesKind {
+  if (/\.pptx$/i.test(name) || /deck|pitch/i.test(name)) return "Pitch deck";
+  if (/proposal|quote|offer/i.test(name)) return "Proposal";
+  if (/brochure|flyer|leaflet|catalog/i.test(name)) return "Brochure";
+  if (/script|call/i.test(name)) return "Call script";
+  if (/\.eml$/i.test(name) || /email/i.test(name)) return "Sales email";
+  return "Other";
+}
+
 export default function Dashboard() {
   const { user } = useUser();
-  const [tab, setTab] = useState<"scan" | "history">("scan");
-  const [mode, setMode] = useState<ScanMode>("code");
+  const [tab, setTab] = useState<"new" | "history">("new");
+  const [company, setCompany] = useState("");
+  const [sector, setSector] = useState<Sector>("General");
+  const [url, setUrl] = useState("");
+  const [ads, setAds] = useState<Ad[]>([]);
+  const [docs, setDocs] = useState<Doc[]>([]);
+  const nextId = useRef(1);
 
-  // code / text input
-  const [content, setContent] = useState("");
-  const [fileName, setFileName] = useState<string | undefined>();
-
-  // dataset input
-  const [csv, setCsv] = useState<ParsedCsv | null>(null);
-  const [csvName, setCsvName] = useState<string | undefined>();
-  const [cols, setCols] = useState<ColumnSuggestions | null>(null);
-  const [sensitive, setSensitive] = useState<string[]>([]);
-  const [targetCol, setTargetCol] = useState<string>("");
-  const [positive, setPositive] = useState<string>("");
-
-  const [scanning, setScanning] = useState(false);
+  const [running, setRunning] = useState(false);
+  const [reading, setReading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [report, setReport] = useState<ScanReport | null>(null);
-  const [dragging, setDragging] = useState(false);
+  const [report, setReport] = useState<AuditReport | null>(null);
+  const [saved, setSaved] = useState(true);
 
   const [audits, setAudits] = useState<Audit[]>([]);
   const [historyState, setHistoryState] = useState<"loading" | "ready" | "off" | "error">("loading");
   const [openId, setOpenId] = useState<string | null>(null);
-
   const fileInput = useRef<HTMLInputElement>(null);
-  const resultsRef = useRef<HTMLDivElement>(null);
+  const results = useRef<HTMLDivElement>(null);
 
   const loadHistory = useCallback(async () => {
     try {
@@ -77,387 +80,172 @@ export default function Dashboard() {
     if (userId) void loadHistory();
   }, [userId, loadHistory]);
 
-  const loadCsv = (text: string, name?: string) => {
-    const parsed = parseCsv(text);
-    const info = inspectColumns(parsed);
-    setCsv(parsed);
-    setCsvName(name);
-    setCols(info);
-    setSensitive(info.sensitive);
-    setTargetCol(info.target?.column ?? "");
-    setPositive(info.target?.positiveValue ?? "");
-    setReport(null);
-    setError(parsed.headers.length < 2 ? "That doesn't look like a CSV with a header row." : null);
-  };
+  const addAd = () => setAds((a) => [...a, { id: nextId.current++, name: "", platform: "Facebook / Instagram", text: "", targeting: "" }]);
+  const addDoc = (d?: Partial<Doc>) => setDocs((x) => [...x, { id: nextId.current++, name: "", kind: "Sales email", text: "", ...d }]);
+  const editAd = (id: number, patch: Partial<Ad>) => setAds((a) => a.map((x) => (x.id === id ? { ...x, ...patch } : x)));
+  const editDoc = (id: number, patch: Partial<Doc>) => setDocs((a) => a.map((x) => (x.id === id ? { ...x, ...patch } : x)));
 
-  const readFile = async (file: File) => {
+  const readFiles = async (files: File[]) => {
     setError(null);
-    const isCsv = /\.(csv|tsv)$/i.test(file.name);
-    if (isCsv || mode === "dataset") {
-      if (file.size > MAX_CSV_BYTES) return setError("That file is over 50 MB. Try a sample of it.");
-      setMode("dataset");
-      loadCsv(await file.text(), file.name);
-      return;
+    setReading(true);
+    const problems: string[] = [];
+    for (const f of files) {
+      try {
+        addDoc({ name: f.name, kind: guessKind(f.name), text: await extractFile(f) });
+      } catch (e) {
+        problems.push(e instanceof Error ? e.message : `${f.name} could not be read.`);
+      }
     }
-    const text = await file.text();
-    if (text.length > MAX_CHARS) return setError(`That file is over ${MAX_CHARS.toLocaleString()} characters. Scan one module at a time.`);
-    if (/\u0000/.test(text.slice(0, 2000))) return setError("That looks like a binary file. Upload source code or text.");
-    setContent(text);
-    setFileName(file.name);
-    setReport(null);
+    setReading(false);
+    if (problems.length) setError(problems.join(" "));
   };
 
-  const loadExample = (kind: "ts" | "py" | "text" | "csv") => {
-    setError(null);
-    setReport(null);
-    if (kind === "csv") {
-      setMode("dataset");
-      loadCsv(exampleCsv(), "hiring-sample.csv");
-      return;
-    }
-    setMode(kind === "text" ? "text" : "code");
-    setContent(kind === "ts" ? EXAMPLE_CODE : kind === "py" ? EXAMPLE_PYTHON : EXAMPLE_TEXT);
-    setFileName(kind === "ts" ? "candidate-screening.ts" : kind === "py" ? "train_model.py" : "signup-and-settings.txt");
-  };
+  const hasMaterial = Boolean(url.trim() || ads.some((a) => a.text.trim()) || docs.some((d) => d.text.trim()));
 
-  const binaryCols = useMemo(() => cols?.columns.filter((c) => c.binaryValues) ?? [], [cols]);
-  const targetInfo = binaryCols.find((c) => c.name === targetCol);
-
-  const canScan = !scanning && (mode === "dataset" ? Boolean(csv && csv.rows.length) : content.trim().length > 0);
-
-  const runScan = async () => {
-    if (!canScan) return;
-    setScanning(true);
+  const run = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (running) return;
+    if (!hasMaterial) return setError("Add a website, an advert or a sales document to audit.");
+    setRunning(true);
     setError(null);
     setReport(null);
     try {
-      let body: Record<string, unknown>;
-      if (mode === "dataset") {
-        const profile = buildProfile(csv!, {
-          fileName: csvName,
-          sensitive,
-          target: targetCol && positive ? { column: targetCol, positiveValue: positive } : undefined,
-        });
-        body = { mode, fileName: csvName, dataset: profile };
-      } else {
-        body = { mode, fileName, content };
-      }
-      const res = await fetch("/api/scan", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      const res = await fetch("/api/audit", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ company, sector, url, ads, sales: docs }) });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || "Something went wrong. Please try again.");
       setReport(data.report);
+      setSaved(Boolean(data.saved));
       if (data.saved) void loadHistory();
-      requestAnimationFrame(() => resultsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Something went wrong.");
+      requestAnimationFrame(() => results.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Something went wrong.");
     } finally {
-      setScanning(false);
+      setRunning(false);
     }
   };
 
-  const removeAudit = async (id: string) => {
-    const res = await fetch(`/api/history?id=${encodeURIComponent(id)}`, { method: "DELETE" });
-    if (res.ok) setAudits((a) => a.filter((x) => x.id !== id));
+  const remove = async (id: string) => {
+    if ((await fetch(`/api/history?id=${encodeURIComponent(id)}`, { method: "DELETE" })).ok) setAudits((a) => a.filter((x) => x.id !== id));
+    else setError("That audit could not be deleted. Please try again.");
   };
-
-  const onDrop = (e: React.DragEvent) => {
-    e.preventDefault();
-    setDragging(false);
-    const file = e.dataTransfer.files?.[0];
-    if (file) void readFile(file);
-  };
-
-  const currentMode = MODES.find((m) => m.key === mode)!;
 
   return (
     <div className="min-h-screen">
       <header className="border-b" style={{ borderColor: "var(--rule)" }}>
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
+        <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
           <Logo />
-          <div className="segmented" role="tablist" aria-label="Dashboard sections">
-            <button type="button" role="tab" aria-selected={tab === "scan"} onClick={() => setTab("scan")}>
-              New scan
-            </button>
-            <button type="button" role="tab" aria-selected={tab === "history"} onClick={() => setTab("history")}>
-              History{historyState === "ready" ? ` (${audits.length})` : ""}
-            </button>
+          <div className="segmented">
+            <button type="button" aria-pressed={tab === "new"} onClick={() => setTab("new")}>New audit</button>
+            <button type="button" aria-pressed={tab === "history"} onClick={() => setTab("history")}>History{historyState === "ready" ? ` (${audits.length})` : ""}</button>
           </div>
           <UserButton />
         </div>
       </header>
 
-      <main className="mx-auto max-w-7xl px-4 py-10 sm:px-6">
-        {tab === "scan" && (
+      <main className="mx-auto max-w-5xl px-4 py-10 sm:px-6">
+        {tab === "new" && (
           <>
-            <h1 className="t-h2">{user?.firstName ? `What are you checking today, ${user.firstName}?` : "What are you checking today?"}</h1>
+            <h1 className="t-h2">Audit a company</h1>
+            <p className="mt-2 soft">Add whatever you have. One item is enough, but the report is stronger with all three.</p>
 
-            <div className="mt-6">
-              <div className="segmented max-w-full flex-nowrap overflow-x-auto" role="radiogroup" aria-label="What to check">
-                {MODES.map((m) => (
-                  <button
-                    key={m.key}
-                    type="button"
-                    role="radio"
-                    aria-checked={mode === m.key}
-                    onClick={() => {
-                      setMode(m.key);
-                      setError(null);
-                    }}
-                  >
-                    {m.label}
-                  </button>
+            <form onSubmit={run} className="mt-8">
+              <div className="grid gap-5 sm:grid-cols-2">
+                <label className="block"><span className="lbl">Company name</span>
+                  <input className="field" required maxLength={120} value={company} onChange={(e) => setCompany(e.target.value)} autoComplete="organization" /></label>
+                <label className="block"><span className="lbl">Sector</span>
+                  <select className="field" value={sector} onChange={(e) => setSector(e.target.value as Sector)}>{SECTORS.map((s) => <option key={s}>{s}</option>)}</select>
+                  <span className="mt-1 block t-small muted">Jobs, housing and finance have stricter rules on wording.</span></label>
+              </div>
+
+              <section className="mt-10 border-t pt-8" style={{ borderColor: "var(--rule)" }}>
+                <h2 className="t-h3">Website</h2>
+                <label className="mt-3 block"><span className="lbl">Address</span>
+                  <input className="field" inputMode="url" placeholder="example.com" value={url} onChange={(e) => setUrl(e.target.value)} autoCapitalize="none" spellCheck={false} /></label>
+                <p className="mt-1 t-small muted">FairCheck reads the home page and up to five main pages.</p>
+              </section>
+
+              <section className="mt-10 border-t pt-8" style={{ borderColor: "var(--rule)" }}>
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <h2 className="t-h3">Adverts</h2>
+                  {ads.length < 10 && <button type="button" className="btn btn-secondary btn-sm" onClick={addAd}>Add an advert</button>}
+                </div>
+                {!ads.length && <p className="mt-2 soft">Paste the words of an advert from Google, Instagram, print or anywhere else.</p>}
+                {ads.map((a, i) => (
+                  <fieldset key={a.id} className="panel mt-4 grid gap-4 p-4 sm:grid-cols-2">
+                    <legend className="sr-only">Advert {i + 1}</legend>
+                    <label><span className="lbl">Name</span><input className="field" placeholder={`Advert ${i + 1}`} maxLength={120} value={a.name} onChange={(e) => editAd(a.id, { name: e.target.value })} /></label>
+                    <label><span className="lbl">Where it runs</span><select className="field" value={a.platform} onChange={(e) => editAd(a.id, { platform: e.target.value as AdPlatform })}>{AD_PLATFORMS.map((p) => <option key={p}>{p}</option>)}</select></label>
+                    <label className="sm:col-span-2"><span className="lbl">Text</span><textarea className="field" rows={4} value={a.text} onChange={(e) => editAd(a.id, { text: e.target.value })} placeholder={a.platform === "Google Search" ? "Headline: …\nDescription: …" : ""} /></label>
+                    <label className="sm:col-span-2"><span className="lbl">Audience settings (optional)</span><input className="field" placeholder="For example: women, 25 to 40, Lisbon" value={a.targeting} onChange={(e) => editAd(a.id, { targeting: e.target.value })} /></label>
+                    <div className="sm:col-span-2"><button type="button" className="btn btn-quiet btn-sm" onClick={() => setAds((x) => x.filter((y) => y.id !== a.id))}>Remove this advert</button></div>
+                  </fieldset>
                 ))}
-              </div>
-              <p className="mt-2 t-small muted">{currentMode.blurb}</p>
-            </div>
+              </section>
 
-            {/* Input */}
-            <section
-              className="panel mt-6 p-4 sm:p-5"
-              onDragOver={(e) => {
-                e.preventDefault();
-                setDragging(true);
-              }}
-              onDragLeave={() => setDragging(false)}
-              onDrop={onDrop}
-              style={dragging ? { borderColor: "var(--link)", borderStyle: "dashed", background: "var(--paper-2)" } : undefined}
-            >
-              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                <div className="flex flex-wrap items-center gap-1 t-small">
-                  <span className="muted mr-1">Load an example:</span>
-                  {mode === "code" && (
-                    <>
-                      <button type="button" className="btn btn-quiet btn-sm text-link" onClick={() => loadExample("ts")}>hiring logic in TypeScript</button>
-                      <button type="button" className="btn btn-quiet btn-sm text-link" onClick={() => loadExample("py")}>loan model in Python</button>
-                    </>
+              <section className="mt-10 border-t pt-8" style={{ borderColor: "var(--rule)" }} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); void readFiles([...e.dataTransfer.files].slice(0, 10 - docs.length)); }}>
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <h2 className="t-h3">Sales material</h2>
+                  {docs.length < 10 && (
+                    <div className="flex flex-wrap gap-2">
+                      <button type="button" className="btn btn-secondary btn-sm" disabled={reading} onClick={() => fileInput.current?.click()}>{reading ? "Reading…" : "Upload files"}</button>
+                      <button type="button" className="btn btn-secondary btn-sm" onClick={() => addDoc()}>Paste text</button>
+                    </div>
                   )}
-                  {mode === "text" && (
-                    <button type="button" className="btn btn-quiet btn-sm text-link" onClick={() => loadExample("text")}>sign-up form and help text</button>
-                  )}
-                  {mode === "dataset" && (
-                    <button type="button" className="btn btn-quiet btn-sm text-link" onClick={() => loadExample("csv")}>hiring dataset</button>
-                  )}
+                  <input ref={fileInput} type="file" multiple accept={ACCEPTED} className="hidden" onChange={(e) => { void readFiles([...(e.target.files ?? [])].slice(0, 10 - docs.length)); e.target.value = ""; }} />
                 </div>
-                <div className="flex items-center gap-3">
-                  {fileName && mode !== "dataset" && <span className="mono t-small muted">{fileName}</span>}
-                  <button type="button" className="btn btn-secondary btn-sm" onClick={() => fileInput.current?.click()}>
-                    Upload a file
-                  </button>
-                  <input
-                    ref={fileInput}
-                    type="file"
-                    className="hidden"
-                    accept={mode === "dataset" ? ".csv,.tsv,.txt" : undefined}
-                    onChange={(e) => {
-                      const f = e.target.files?.[0];
-                      if (f) void readFile(f);
-                      e.target.value = "";
-                    }}
-                  />
-                </div>
+                {!docs.length && <p className="mt-2 soft">Pitch decks, brochures, proposals, sales emails and call scripts. PDF, Word, PowerPoint or text. Files stay on your computer and only their text is sent.</p>}
+                {docs.map((d, i) => (
+                  <fieldset key={d.id} className="panel mt-4 grid gap-4 p-4 sm:grid-cols-2">
+                    <legend className="sr-only">Sales document {i + 1}</legend>
+                    <label><span className="lbl">Name</span><input className="field" placeholder={`Sales document ${i + 1}`} maxLength={120} value={d.name} onChange={(e) => editDoc(d.id, { name: e.target.value })} /></label>
+                    <label><span className="lbl">Type</span><select className="field" value={d.kind} onChange={(e) => editDoc(d.id, { kind: e.target.value as SalesKind })}>{SALES_KINDS.map((k) => <option key={k}>{k}</option>)}</select></label>
+                    <label className="sm:col-span-2"><span className="lbl">Text</span><textarea className="field" rows={6} value={d.text} onChange={(e) => editDoc(d.id, { text: e.target.value })} /></label>
+                    <div className="sm:col-span-2"><button type="button" className="btn btn-quiet btn-sm" onClick={() => setDocs((x) => x.filter((y) => y.id !== d.id))}>Remove this document</button></div>
+                  </fieldset>
+                ))}
+              </section>
+
+              {error && <p role="alert" className="mt-8 rounded px-4 py-3" style={{ background: "var(--high-bg)", color: "var(--high)" }}>{error}</p>}
+              <div className="mt-8 flex flex-wrap items-center gap-4 border-t pt-6" style={{ borderColor: "var(--rule)" }}>
+                <button type="submit" className="btn btn-primary" disabled={running || reading}>{running ? "Auditing…" : "Run the audit"}</button>
+                <p className="t-small muted" aria-live="polite">{running ? "Reading the material and writing the report. This can take a minute or two." : "The text is sent to OpenAI for the AI review."}</p>
               </div>
+            </form>
 
-              {mode !== "dataset" ? (
-                <>
-                  <textarea
-                    className="field mono"
-                    rows={16}
-                    spellCheck={false}
-                    value={content}
-                    onChange={(e) => {
-                      setContent(e.target.value);
-                      if (!e.target.value) setFileName(undefined);
-                    }}
-                    placeholder={
-                      mode === "code"
-                        ? "Paste a function, component, model or SQL query here, or drop a file onto this box."
-                        : "Paste interface copy, form labels, docs, comments or a list of variable names here, or drop a file onto this box."
-                    }
-                    style={{ resize: "vertical", minHeight: 280 }}
-                    aria-label={mode === "code" ? "Code to check" : "Text to check"}
-                  />
-                  <p className="mt-2 t-small" style={{ color: content.length > MAX_CHARS ? "var(--high)" : "var(--ink-3)" }}>
-                    {content ? `${content.split("\n").length.toLocaleString()} lines, ` : ""}
-                    {content.length.toLocaleString()} of {MAX_CHARS.toLocaleString()} characters
-                  </p>
-                </>
-              ) : !csv ? (
-                <button
-                  type="button"
-                  onClick={() => fileInput.current?.click()}
-                  className="flex w-full flex-col items-center justify-center gap-1 rounded-md px-6 py-16 text-center"
-                  style={{ border: "1px dashed var(--rule-strong)", background: "var(--paper-2)" }}
-                >
-                  <span className="font-bold">Choose a CSV file, or drop one here</span>
-                  <span className="max-w-md t-small muted">
-                    It stays in your browser. FairCheck only sends column names, group counts and outcome rates for the review.
-                  </span>
-                </button>
-              ) : (
-                <div className="flex flex-col gap-6">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <p>
-                      <span className="mono font-bold">{csvName ?? "data.csv"}</span>{" "}
-                      <span className="muted">
-                        has {csv.rows.length.toLocaleString()} rows and {csv.headers.length} columns{csv.truncated ? " (first 200,000 rows read)" : ""}.
-                      </span>
-                    </p>
-                    <button
-                      type="button"
-                      className="btn btn-quiet btn-sm"
-                      onClick={() => {
-                        setCsv(null);
-                        setCols(null);
-                        setReport(null);
-                      }}
-                    >
-                      Choose another file
-                    </button>
-                  </div>
-
-                  <div className="grid gap-8 md:grid-cols-2">
-                    <fieldset>
-                      <legend className="font-bold">Which columns describe people&apos;s demographics?</legend>
-                      <p className="mb-3 t-small muted">We ticked the ones that look like protected traits. Change them if needed.</p>
-                      <div className="flex max-h-48 flex-wrap gap-2 overflow-auto">
-                        {csv.headers.map((h) => {
-                          const on = sensitive.includes(h);
-                          return (
-                            <label
-                              key={h}
-                              className="mono flex cursor-pointer items-center gap-2 rounded px-2.5 py-1.5 text-[0.8rem]"
-                              style={{ border: `1px solid ${on ? "var(--ink)" : "var(--rule-strong)"}`, background: on ? "var(--paper-2)" : "var(--paper)" }}
-                            >
-                              <input
-                                type="checkbox"
-                                checked={on}
-                                disabled={h === targetCol}
-                                onChange={() => setSensitive((s) => (on ? s.filter((x) => x !== h) : [...s, h]))}
-                                style={{ accentColor: "var(--ink)" }}
-                              />
-                              {h}
-                            </label>
-                          );
-                        })}
-                      </div>
-                    </fieldset>
-
-                    <fieldset>
-                      <legend className="font-bold">Which column is the outcome?</legend>
-                      <p className="mb-3 t-small muted">A yes/no result such as hired, approved or label. FairCheck compares how often each group gets the good result.</p>
-                      <div className="flex flex-wrap items-center gap-3">
-                        <select
-                          className="field mono"
-                          style={{ width: "auto", minWidth: 180 }}
-                          value={targetCol}
-                          aria-label="Outcome column"
-                          onChange={(e) => {
-                            const name = e.target.value;
-                            setTargetCol(name);
-                            setSensitive((s) => s.filter((x) => x !== name));
-                            const c = binaryCols.find((x) => x.name === name);
-                            setPositive(c?.binaryValues ? pickPositive(c.binaryValues) : "");
-                          }}
-                        >
-                          <option value="">No outcome column</option>
-                          {binaryCols.map((c) => (
-                            <option key={c.name} value={c.name}>{c.name}</option>
-                          ))}
-                        </select>
-                        {targetInfo?.binaryValues && (
-                          <label className="flex items-center gap-2 t-small soft">
-                            Good result is
-                            <select className="field mono" style={{ width: "auto" }} value={positive} onChange={(e) => setPositive(e.target.value)}>
-                              {targetInfo.binaryValues.map((v) => (
-                                <option key={v} value={v}>{v}</option>
-                              ))}
-                            </select>
-                          </label>
-                        )}
-                      </div>
-                      {binaryCols.length === 0 && (
-                        <p className="mt-2 t-small muted">There are no yes/no columns, so FairCheck will only check how well each group is represented.</p>
-                      )}
-                    </fieldset>
-                  </div>
-                </div>
-              )}
-
-              <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t pt-4" style={{ borderColor: "var(--rule)" }}>
-                <p className="t-small muted">Rules run first, then an AI review adds context and clears false alarms.</p>
-                <button type="button" className="btn btn-primary" onClick={runScan} disabled={!canScan}>
-                  {scanning ? "Checking…" : "Check for bias"}
-                </button>
-              </div>
-            </section>
-
-            {error && (
-              <p role="alert" className="mt-4 rounded px-4 py-3" style={{ background: "var(--high-bg)", color: "var(--high)" }}>
-                {error}
-              </p>
-            )}
-
-            <div ref={resultsRef} className="scroll-mt-6 pt-12" aria-live="polite">
-              {scanning && (
-                <p className="soft">
-                  Checking your {mode === "dataset" ? "data" : mode === "code" ? "code" : "text"}. This usually takes 5 to 20 seconds.
-                </p>
-              )}
-              {report && <ReportView report={report} />}
+            <div ref={results} className="scroll-mt-6">
+              {report && <div className="mt-14 border-t pt-10" style={{ borderColor: "var(--rule-strong)" }}>
+                {!saved && <p className="mb-6 rounded px-4 py-3" style={{ background: "var(--medium-bg)" }}>This report was not saved to your history. Download it to keep a copy.</p>}
+                <Report report={report} />
+              </div>}
             </div>
           </>
         )}
 
         {tab === "history" && (
           <section>
-            <h1 className="t-h2">Your past scans</h1>
+            <h1 className="t-h2">Past audits</h1>
+            {error && <p role="alert" className="mt-4 rounded px-4 py-3" style={{ background: "var(--high-bg)", color: "var(--high)" }}>{error}</p>}
             <div className="mt-6">
-              {historyState === "loading" && <p className="soft">Loading your scans…</p>}
-              {historyState === "error" && <p style={{ color: "var(--high)" }}>Your scans couldn&apos;t be loaded. Refresh the page to try again.</p>}
-              {historyState === "off" && <p className="soft">Scan history isn&apos;t set up. Add your Supabase keys to save scans.</p>}
-              {historyState === "ready" && audits.length === 0 && (
-                <div className="py-10">
-                  <p className="soft">You haven&apos;t run any scans yet.</p>
-                  <button type="button" className="btn btn-primary mt-4" onClick={() => setTab("scan")}>Run your first scan</button>
-                </div>
-              )}
-              <ul className="border-t" style={{ borderColor: audits.length ? "var(--rule)" : "transparent" }}>
+              {historyState === "loading" && <p className="soft">Loading your audits…</p>}
+              {historyState === "error" && <p style={{ color: "var(--high)" }}>Your audits couldn&apos;t be loaded. Refresh the page to try again.</p>}
+              {historyState === "off" && <p className="soft">History isn&apos;t set up. Add your Supabase keys to save audits.</p>}
+              {historyState === "ready" && !audits.length && <p className="soft">You haven&apos;t run an audit yet.</p>}
+              <ul>
                 {audits.map((a) => {
                   const r = parseStored(a);
                   const open = openId === a.id;
-                  const risk = r?.risk ?? a.bias_score;
-                  const cls = risk === "High" ? "sev-high" : risk === "Medium" ? "sev-medium" : risk === "Low" ? "sev-good" : "sev-info";
                   const when = new Date(a.created_at).toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
                   return (
                     <li key={a.id} className="border-b" style={{ borderColor: "var(--rule)" }}>
-                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 py-4">
-                        <span className={`sev ${cls} w-28 shrink-0`}>{risk} risk</span>
-                        <button type="button" className="min-w-0 flex-1 text-left" onClick={() => setOpenId(open ? null : a.id)} aria-expanded={open}>
-                          <span className="mono block truncate">{r?.title ?? a.input_text.slice(0, 80)}</span>
-                          <span className="block t-small muted">
-                            {r
-                              ? `${MODE_NAME[r.mode]}, ${r.counts.high} high, ${r.counts.medium} medium, ${r.counts.low} low. ${when}`
-                              : `Older audit. ${when}`}
-                          </span>
-                        </button>
-                        <button type="button" className="btn btn-secondary btn-sm" onClick={() => setOpenId(open ? null : a.id)}>
-                          {open ? "Hide report" : "View report"}
-                        </button>
-                        <button type="button" className="btn btn-quiet btn-sm" onClick={() => removeAudit(a.id)}>
-                          Delete
-                        </button>
-                      </div>
-                      {open && (
-                        <div className="pb-8">
-                          {r ? (
-                            <ReportView report={r} />
-                          ) : (
-                            <pre className="whitespace-pre-wrap rounded p-4 t-small" style={{ background: "var(--paper-2)" }}>
-                              {a.result}
-                            </pre>
-                          )}
+                      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 py-4">
+                        <div className="min-w-0 flex-1 basis-60">
+                          <p className="truncate font-bold">{r?.company ?? a.input_text?.slice(0, 80) ?? "Older report"}</p>
+                          <p className="t-small muted">{r ? `${r.verdict}${r.score === null ? "" : `, ${r.score} out of 100`}. ${r.findings.length} issues. ` : "From an earlier version of FairCheck. "}{when}</p>
                         </div>
-                      )}
+                        <button type="button" className="btn btn-secondary btn-sm" aria-expanded={open} onClick={() => setOpenId(open ? null : a.id)}>{open ? "Hide report" : "View report"}</button>
+                        <button type="button" className="btn btn-quiet btn-sm" onClick={() => void remove(a.id)}>Delete</button>
+                      </div>
+                      {open && <div className="pb-10 pt-4">{r ? <Report report={r} /> : <pre className="whitespace-pre-wrap rounded p-4 t-small" style={{ background: "var(--paper-2)" }}>{oldSummary(a)}</pre>}</div>}
                     </li>
                   );
                 })}
