@@ -128,6 +128,8 @@ say("cures", "Our tea cures arthritis.", { expect: ["claim-health"] }, "Health a
 say("weight", "Lose 10 kg in 2 weeks.", { expect: ["claim-health"] }, "Health and wellness");
 say("health-ok", "Many visitors find the garden relaxing.", { clean: true }, "Health and wellness");
 say("income", "Earn $5,000 a week from home.", { expect: ["claim-income"] });
+say("review-guys", "I called at nine and they came at ten. My wife was thrilled.", { clean: true });
+say("finest-ingredients", "Every pot is made with the finest clay.", { clean: true });
 say("eco", "All our products are eco-friendly.", { expect: ["claim-green"] });
 say("eco-specific", "Pots are made from 80% recycled clay and are eco-friendly because they need no kiln.", { clean: true });
 say("urgency", "Hurry, limited time only!", { expect: ["claim-urgency"] });
@@ -178,6 +180,19 @@ ad("spanish", "Facebook / Instagram", "¿Fuga de agua en Puebla? Hartley llega e
 ad("too-short", "Other", "Hartley", { notAssessed: true });
 ad("guarantee", "Google Search", "Headline: Page One Guaranteed\nDescription: We guarantee page one rankings. From £99. Book a call.", { expect: ["claim-guarantee"] });
 ad("eco", "Print or outdoor", "Hartley cleaning is eco-friendly. £20 an hour. Call 0113 496 0000.", { expect: ["claim-green"] }, { company: "Hartley" });
+
+// ── Lookalikes found on real websites ───────────────────────────────
+web("accented-cialis", `<!DOCTYPE html><html lang="fr"><head>${HEAD}</head><body><h1>Garage à Lyon</h1><p>Nos équipes sont spécialisées dans la carrosserie et la peinture.</p><p>Des mécaniciens spécialisés pour toutes les marques.</p><p>Vous parlez à des personnes spécialisées dans votre modèle, et nous vous donnons un prix fixe avant de commencer. La première visite est gratuite et dure une heure. Vous décidez ensuite, sans engagement, et nous prenons soin de votre voiture.</p><a href="/contact">Contactez-nous</a><a href="tel:+33400000000">04 00 00 00 00</a></body></html>`, { forbid: ["site-spam"] });
+web("planted-spam", page(HEAD, plus("<p>Best online casino bonus</p><p>Casino slots online for you</p><p>Play poker online tonight</p>")), { expect: ["site-spam"] });
+web("counterfeit-spam", page(HEAD, plus("<p>gucci outlet</p><p>canada goose outlet</p><p>coach bags</p>")), { expect: ["site-spam"] });
+web("parked-spanish", page("<title>jardines.es</title>", "<p>Bienvenido a la página de parking de jardines.es.</p><p>Este dominio ha sido registrado. Si deseas más información, consulta el Whois.</p>", ' lang="es"'), { notAssessed: true });
+web("template-variables", page(HEAD, "<h1>{{title}}</h1>" + ["a", "b", "c", "d", "e"].map((v) => `<p>{{${v}}} is shown here</p>`).join("")), { notAssessed: true });
+web("year-after-tax-number", page(HEAD, BODY.replace("© 2026 Fern & Stone", "Copyright Fern & Stone - 20162656911 - 2026")), { clean: true });
+web("picture-menu", page(HEAD, STRIPPED + '<a href="/1"><img src="1.gif"></a><a href="/2"><img src="2.gif"></a><a href="/3"><img src="3.gif"></a>'), { expect: ["a11y-names"], forbid: ["site-contact", "site-action"] });
+web("logo-on-every-page", page(HEAD, plus('<img src="l.png"><img src="l.png" alt="Our gate"><img src="l.png">')), { expect: ["a11y-alt"] });
+say("cheapest-quote", "The cheapest quote is not always the best value.", { clean: true });
+say("owner-his", "Dean Miles, the owner, runs his company from Bristol.", { clean: true });
+say("getting-the-best", "Getting the best service from your visit starts with a photo of the garden.", { clean: true });
 
 // ── Sales material ──────────────────────────────────────────────────
 const doc = (id: string, kind: SalesKind, text: string, label: Label, sector?: Sector) => out.push({ id: `sales-${id}`, group: "Sales material, labelled", ...label, input: { company: "Lima Packaging", asOf, sector, sales: [{ name: "Document", kind, text }] } });

@@ -3,7 +3,7 @@
 
 import type { Element } from "domhandler";
 import { accessibleName, clean, clip, isHidden, loadDom, pathOf, textBlocks, type Dom } from "./html";
-import { detectLanguage } from "./language";
+import { detectLanguage, wholeWords } from "./language";
 import { runCopyRules } from "./copy-rules";
 import type { AssetSummary, Evidence, PassedCheck, RawFinding, Sector, SiteInput, TextBlock } from "./types";
 
@@ -12,10 +12,10 @@ type Page = { url: string; path: string; $: Dom; html: string; blocks: TextBlock
 export type MaterialResult = { asset: AssetSummary; findings: RawFinding[]; passed: PassedCheck[]; limitations: string[]; text: TextBlock[] };
 
 // ── Vocabulary shared by link checks, in the languages small-business sites use most ──
-const PRIVACY = /privac|datenschutz|confidential|donn[ée]es personnelles|protecci[oó]n de datos|prote[cç][aã]o de dados|lgpd|gdpr|rgpd|integritet|personvern|privatliv|persondata|tietosuoja|gizlilik|kvkk|prywatno|rodo|soukrom|osobn[ií]ch [uú]daj|adatv[ée]del|confiden[tț]ialit|zasebnost|privatnost|политик|конфиденц|персональн|конфіденц|απορρ|プライバシ|個人情報|隐私|隱私|개인정보|privasi|bảo mật|ความเป็นส่วนตัว|الخصوصية|פרטיות|riservatezza|aviso legal|legal|terms|cookie|impressum|mentions/i;
-const PRIVACY_STRICT = /privac|datenschutz|confidential|donn[ée]es personnelles|protecci[oó]n de datos|prote[cç][aã]o de dados|lgpd|gdpr|rgpd|integritet|personvern|privatliv|persondata|tietosuoja|gizlilik|kvkk|prywatno|rodo|soukrom|osobn|adatv[ée]del|confiden[tț]ialit|zasebnost|privatnost|политик|конфиденц|персональн|конфіденц|απορρ|プライバシ|個人情報|隐私|隱私|개인정보|privasi|bảo mật|ความเป็นส่วนตัว|الخصوصية|פרטיות|riservatezza|aviso legal/i;
-const CONTACT = /contac|kontak|contat|kontakt|get in touch|find us|visit us|reach us|anfahrt|standort|impressum|iletişim|iletisim|bize ulaş|yhteys|ota yhteyttä|kapcsolat|elérhet|kapcsolat|связ|контакт|επικοινων|お問い合わせ|お問合せ|アクセス|联系|聯繫|聯絡|문의|연락|오시는|hubungi|liên hệ|ติดต่อ|اتصل|تواصل|צור קשר|sazin|neem contact|stores?\b|locations?\b|nous trouver|dónde estamos|onde estamos|dove siamo|support|help/i;
-const ACTION = /\b(buy|shop|order|book|reserve|reservation|get (?:a |your |an )?(?:free )?(?:quote|estimate|started|in touch|demo)|request|enquire|inquire|enquiry|schedule|call (?:us|now|today)?|contact|sign ?up|subscribe|join|register|donate|try|start|download|add to (?:cart|basket|bag)|checkout|apply|hire|learn more|view (?:our )?(?:menu|products|services|work|collection)|see (?:our )?(?:menu|products|services|work)|browse|explore|discover)\b|kaufen|bestellen|buchen|anfrag|termin|jetzt|kontakt|warenkorb|angebot|mehr erfahren|comprar|reserv|pedir|pide|solicit|cotiz|agend|contact|presupuesto|carrito|carrinho|orçamento|encomend|saiba mais|peça|fale|acheter|command|réserv|devis|panier|rendez-vous|découvr|en savoir|acquist|ordin|prenot|preventiv|carrello|scopri|richied|bestel|boek|reserveer|offerte|afspraak|winkel|köp|boka|beställ|bestil|køb|bestill|kjøp|kup|zamów|rezerw|umów|zapytaj|satın|sipariş|teklif|rezervas|randevu|купить|заказ|запис|корзин|αγορ|κράτηση|παραγγελ|予約|購入|注文|お問い合わせ|カート|见积|購買|购买|预约|立即|咨询|구매|예약|주문|신청|문의|pesan|beli|hubungi|mua|đặt|liên hệ|ซื้อ|จอง|สั่ง|اطلب|احجز|اشتر|اتصل|הזמ|קנ|צור קשר/i;
+const PRIVACY = wholeWords(/privac|datenschutz|confidential|donn[ée]es personnelles|protecci[oó]n de datos|prote[cç][aã]o de dados|lgpd|gdpr|rgpd|integritet|personvern|privatliv|persondata|tietosuoja|gizlilik|kvkk|prywatno|rodo|soukrom|osobn[ií]ch [uú]daj|adatv[ée]del|confiden[tț]ialit|zasebnost|privatnost|политик|конфиденц|персональн|конфіденц|απορρ|プライバシ|個人情報|隐私|隱私|개인정보|privasi|bảo mật|ความเป็นส่วนตัว|الخصوصية|פרטיות|riservatezza|aviso legal|legal|terms|cookie|impressum|mentions/i);
+const PRIVACY_STRICT = wholeWords(/privac|datenschutz|confidential|donn[ée]es personnelles|protecci[oó]n de datos|prote[cç][aã]o de dados|lgpd|gdpr|rgpd|integritet|personvern|privatliv|persondata|tietosuoja|gizlilik|kvkk|prywatno|rodo|soukrom|osobn|adatv[ée]del|confiden[tț]ialit|zasebnost|privatnost|политик|конфиденц|персональн|конфіденц|απορρ|プライバシ|個人情報|隐私|隱私|개인정보|privasi|bảo mật|ความเป็นส่วนตัว|الخصوصية|פרטיות|riservatezza|aviso legal/i);
+const CONTACT = wholeWords(/joindre|contac|kontak|contat|kontakt|get in touch|find us|visit us|reach us|anfahrt|standort|impressum|iletişim|iletisim|bize ulaş|yhteys|ota yhteyttä|kapcsolat|elérhet|kapcsolat|связ|контакт|επικοινων|お問い合わせ|お問合せ|アクセス|联系|聯繫|聯絡|문의|연락|오시는|hubungi|liên hệ|ติดต่อ|اتصل|تواصل|צור קשר|sazin|neem contact|stores?\b|locations?\b|nous trouver|dónde estamos|onde estamos|dove siamo|support|help/i);
+const ACTION = wholeWords(/\b(buy|shop|order|book|reserve|reservation|get (?:a |your |an )?(?:free )?(?:quote|estimate|started|in touch|demo)|request|enquire|inquire|enquiry|schedule|call (?:us|now|today)?|contact|sign ?up|subscribe|join|register|donate|try|start|download|add to (?:cart|basket|bag)|checkout|apply|hire|learn more|view (?:our )?(?:menu|products|services|work|collection)|see (?:our )?(?:menu|products|services|work)|browse|explore|discover)\b|kaufen|bestellen|buchen|anfrag|termin|jetzt|kontakt|warenkorb|angebot|mehr erfahren|comprar|reserv|pedir|pide|solicit|cotiz|agend|contact|presupuesto|carrito|carrinho|orçamento|encomend|saiba mais|peça|fale|acheter|command|réserv|devis|panier|rendez-vous|découvr|en savoir|acquist|ordin|prenot|preventiv|carrello|scopri|richied|bestel|boek|reserveer|offerte|afspraak|winkel|köp|boka|beställ|bestil|køb|bestill|kjøp|kup|zamów|rezerw|umów|zapytaj|satın|sipariş|teklif|rezervas|randevu|купить|заказ|запис|корзин|αγορ|κράτηση|παραγγελ|予約|購入|注文|お問い合わせ|カート|见积|購買|购买|预约|立即|咨询|구매|예약|주문|신청|문의|pesan|beli|hubungi|mua|đặt|liên hệ|ซื้อ|จอง|สั่ง|اطلب|احجز|اشتر|اتصل|הזמ|קנ|צור קשר/i);
 
 const TRACKERS: [string, RegExp][] = [
   ["Google Analytics or Tag Manager", /googletagmanager\.com\/(?:gtm|gtag)|google-analytics\.com\/(?:analytics|ga)|gtag\(\s*['"]config['"]/i],
@@ -28,11 +28,13 @@ const TRACKERS: [string, RegExp][] = [
 ];
 const CONSENT = /cookiebot|onetrust|cookieyes|cookie-?law|cookie-?consent|cookie-?notice|cookie-?banner|cookie-?bar|complianz|iubenda|usercentrics|quantcast|trustarc|osano|termly|borlabs|klaro|didomi|axeptio|tarteaucitron|cookiefirst|cookie-?script|moove_gdpr|gdpr-?cookie|gdpr|real-cookie-banner|consentmanager|consent[_-]?mode|['"]consent['"]\s*,\s*['"]default['"]|cookiehub|civiccomputing|cc-window|eu-cookie|shopify-pc__|privacy-banner|wt-cli|cmplz|cookies?[-_ ]?(?:policy|accept|modal|popup|info|message|overlay)/i;
 const SOCIAL_HOST = /^(?:www\.|m\.)?(facebook\.com|instagram\.com|twitter\.com|x\.com|linkedin\.com|youtube\.com|pinterest\.com|tiktok\.com)$/i;
-const PLACEHOLDER = /lorem ipsum|dolor sit amet|just another wordpress site|your (?:text|content|tagline|company name|business name) (?:goes )?here|this is (?:a |an )?(?:sample|example) (?:page|text)|insert (?:your )?(?:text|image|content) here|add your (?:own )?(?:text|content) here|i['’]m a paragraph\. click here|click here to add your own text|sample product description|\bhello world!|\[(?:your|company|insert)[^\]]{0,30}\]|john@example\.com|info@example\.com|info@yoursite|123-456-7890|\(123\) 456-7890/i;
-const NOT_A_SITE = /domain (?:is |may be |name is )?(?:for sale|parked)|buy this domain|this domain (?:has expired|is parked|name has expired)|parked (?:free|domain)|(?:website|site) (?:is )?(?:coming soon|under construction|suspended)|account (?:has been )?suspended|default web page|welcome to nginx|apache2? (?:ubuntu |debian )?default page|index of \/|it works!$|future home of/i;
+const PLACEHOLDER = wholeWords(/lorem ipsum|dolor sit amet|just another wordpress site|your (?:text|content|tagline|company name|business name) (?:goes )?here|this is (?:a |an )?(?:sample|example) (?:page|text)|insert (?:your )?(?:text|image|content) here|add your (?:own )?(?:text|content) here|i['’]m a paragraph\. click here|click here to add your own text|sample product description|\bhello world!|\[(?:your|company|insert)[^\]]{0,30}\]|john@example\.com|info@example\.com|info@yoursite|123-456-7890|\(123\) 456-7890/i);
+const NOT_A_SITE = /domain (?:is |may be |name is )?(?:for sale|parked)|buy this domain|this domain (?:has expired|is parked|name has expired)|parked (?:free|domain)|(?:website|site) (?:is )?(?:coming soon|under construction|suspended)|account (?:has been )?suspended|default web page|welcome to nginx|apache2? (?:ubuntu |debian )?default page|index of \/|it works!$|future home of|página de parking|este dominio ha sido registrado|esta es la página de:|dominio (?:est[aá] )?(?:en venta|aparcado|à venda|registrado en)|domain (?:ist|wurde) (?:geparkt|registriert|reserviert)|domain steht zum verkauf|ce (?:nom de )?domaine est (?:à vendre|réservé|enregistré)|dominio in vendita|dit domein is (?:te koop|geregistreerd|gereserveerd)|domena (?:jest )?(?:na sprzedaż|zaparkowana)/i;
 const CHALLENGE = /just a moment\.\.\.|attention required! \| cloudflare|checking your browser|verify(?:ing)? (?:that )?you are (?:a )?human|access denied|request blocked|403 forbidden|captcha|ddos protection|pardon our interruption|please enable (?:js|javascript|cookies)/i;
 const GENERIC_TITLE = /^(?:home|home ?page|index|untitled(?: document)?|welcome|new page|page 1|my (?:site|website|blog)|website|startseite|inicio|início|accueil|homepagina|document|default|title)$/i;
 const VAGUE_LINK = /^(?:click here|here|read more|more|learn more|this link|link|details|more info|info|see more|find out more|continue reading)[\s.»›>→…]*$/i;
+const PHONE_OR_EMAIL = /[\w.+-]+(?:@|\s?\[at\]\s?|\s?\(at\)\s?)[\w-]+\.\w{2,}|(?:\+|\(0|\b0)\d[\d\s().\-/]{6,}\d|\b\(?\d{3}\)?[\s.-]\d{3}[\s.-]\d{4}\b|\b\d{2,4}[-\s.]\d{3,4}[-\s.]\d{3,4}\b/;
+const SPAM = wholeWords(/\b(?:casinos?|viagra|cialis|payday loans?|sports? ?betting|betting site|replica watches|escorts?|jackpot|slots? online|online slots|poker online|bet365|situs (?:slot|judi)|slot gacor|judi online|togel|porn)\b|\b(?:gucci|louis vuitton|moncler|louboutin|coach|mulberry|oakley|michael kors|canada goose) (?:outlet|bags?|sale)\b|cheap (?:jordans|jerseys)/i);
 const EU_TLD = /\.(?:at|be|bg|hr|cy|cz|dk|ee|fi|fr|de|gr|hu|ie|it|lv|lt|lu|mt|nl|pl|pt|ro|sk|si|es|se|eu|uk|no|is|ch)$/i;
 
 function host(url: string): string {
@@ -74,6 +76,10 @@ export function auditWebsite(site: SiteInput, sector: Sector, asOf: Date): Mater
   if (home.words < 150 && NOT_A_SITE.test(homeText)) return fail("The address shows a parked, suspended or unfinished page, not a working website.");
   if (home.$("frameset").length) return fail("The website is built with frames, which hide the content from this audit.");
 
+  // Raw {{placeholders}} mean the real words are filled in later, by the browser.
+  const unfilled = home.blocks.filter((b) => /\{\{[^}]+\}\}/.test(b.text)).length;
+  if (unfilled >= 5 && unfilled > home.blocks.length / 4) return fail("The page is filled in by scripts in the visitor’s browser, so its content could not be read.");
+
   // A page that is mostly built in the browser arrives nearly empty. Judge what is
   // there, but never conclude that something is missing.
   const thin = home.words < 60;
@@ -90,7 +96,7 @@ export function auditWebsite(site: SiteInput, sector: Sector, asOf: Date): Mater
   };
 
   // ── Visibility and technical ──────────────────────────────────────
-  const robots = pages.filter((p) => /noindex|none/i.test(p.$('meta[name="robots" i], meta[name="googlebot" i]').map((_, e) => p.$(e).attr("content") ?? "").get().join(",")));
+  const robots = pages.filter((p) => /(?:^|[\s,])(?:noindex|none)\s*(?:,|$)/i.test(p.$('meta[name="robots" i], meta[name="googlebot" i]').map((_, e) => p.$(e).attr("content") ?? "").get().join(",")));
   check("site-noindex", "Search engines are allowed to list the home page", robots.includes(home) && {
     ruleId: "site-noindex", dimension: "Visibility and technical", severity: "critical", confidence: "confirmed",
     title: "The home page tells search engines not to list it",
@@ -201,6 +207,7 @@ export function auditWebsite(site: SiteInput, sector: Sector, asOf: Date): Mater
   });
 
   const seenImg = new Set<string>();
+  const bareImg = new Set<string>();
   const noAlt: Evidence[] = [];
   let images = 0;
   for (const p of pages) {
@@ -209,10 +216,12 @@ export function auditWebsite(site: SiteInput, sector: Sector, asOf: Date): Mater
       const w = parseInt($e.attr("width") ?? "", 10);
       if (isHidden(p.$, e) || $e.parents("noscript").length || w === 1 || /^(presentation|none)$/.test($e.attr("role") ?? "")) return;
       const src = $e.attr("src") ?? $e.attr("data-src") ?? "";
-      if (src && seenImg.has(src)) return;
+      const bare = $e.attr("alt") === undefined && !$e.attr("aria-label") && !$e.attr("aria-labelledby") && !$e.attr("title");
+      // Logos and icons repeat on every page, so each picture counts once.
+      if (!src || !seenImg.has(src)) images++;
+      if (bare && (!src || !bareImg.has(src))) noAlt.push({ quote: tag(e, p.$), where: p.path });
+      if (bare) bareImg.add(src);
       seenImg.add(src);
-      images++;
-      if ($e.attr("alt") === undefined && !$e.attr("aria-label") && !$e.attr("aria-labelledby") && !$e.attr("title")) noAlt.push({ quote: tag(e, p.$), where: p.path });
     });
   }
   check("a11y-alt", "Images have text alternatives", noAlt.length > 0 && {
@@ -234,6 +243,7 @@ export function auditWebsite(site: SiteInput, sector: Sector, asOf: Date): Mater
       if (accessibleName(p.$, e)) return;
       if ($e.is("input[type=image]") && $e.attr("alt")) return;
       if ($e.is("a") && !$e.children().length) return; // empty anchors take no space and no focus target a person can see
+      if (/email-protection/.test($e.attr("href") ?? "")) return; // the address is filled in by a script
       const key = $e.attr("href") ?? $e.attr("class") ?? tag(e, p.$);
       if (namelessSeen.has(key)) return;
       namelessSeen.add(key);
@@ -255,7 +265,7 @@ export function auditWebsite(site: SiteInput, sector: Sector, asOf: Date): Mater
       const $e = p.$(e);
       const type = ($e.attr("type") ?? "text").toLowerCase();
       if (/^(hidden|submit|button|image|reset)$/.test(type) || isHidden(p.$, e)) return;
-      if (/honeypot|\bhp\b|leave.?blank|website_url|g-recaptcha/i.test(`${$e.attr("name")} ${$e.attr("id")} ${$e.attr("class")}`) || $e.attr("tabindex") === "-1") return;
+      if (/honey|\bhidden\b|\bhp\b|leave.?blank|website_url|g-recaptcha/i.test(`${$e.attr("name")} ${$e.attr("id")} ${$e.attr("class")}`) || $e.attr("tabindex") === "-1") return;
       fields++;
       const id = $e.attr("id");
       const labelled = $e.closest("label").length > 0 || (id && p.$("label").toArray().some((l) => p.$(l).attr("for") === id)) || $e.attr("aria-label") || $e.attr("aria-labelledby") || $e.attr("title");
@@ -295,12 +305,24 @@ export function auditWebsite(site: SiteInput, sector: Sector, asOf: Date): Mater
     evidence: filler.slice(0, 5), occurrences: filler.length, fix: "Replace or delete every block of sample text.", authorities: [], effort: "Under an hour",
   });
 
+  // Text about gambling or pills on, say, a bakery’s site is almost always planted by an intruder.
+  const spam = SPAM.test(name) ? [] : home.blocks.filter((b) => SPAM.test(b.text));
+  const spamWords = spam.reduce((n, b) => n + (b.text.match(new RegExp(SPAM.source, "gi")) ?? []).length, 0);
+  check("site-spam", "No sign of planted spam", (spam.length >= 3 || spamWords >= 4) && {
+    ruleId: "site-spam", dimension: "Trust and credibility", severity: "critical", confidence: "probable",
+    title: "The home page carries gambling, pills or adult text that may have been planted",
+    impact: "Visitors think they have reached the wrong site, and search engines warn people away from sites they believe are hacked. If this is your real business, ignore this finding.",
+    evidence: spam.slice(0, 4).map((b) => ({ quote: clip(b.text), where: b.where })), occurrences: spam.length,
+    fix: "Ask your web host to scan for intrusions, remove the added pages, change every password and update the site software. If you no longer own the address, tell your clients which one to use.", authorities: [], effort: "A few days",
+  });
+
   const year = asOf.getFullYear();
   const years: { y: number; e: Evidence }[] = [];
   for (const p of pages) for (const b of p.blocks) {
-    const m = b.text.match(/(?:©|\(c\)|copyright|&copy;)[^\d]{0,60}((?:19|20)\d\d)(?:\s*[-–—/]\s*((?:19|20)?\d\d))?|((?:19|20)\d\d)(?:\s*[-–—]\s*((?:19|20)\d\d))?\s*(?:©|\(c\))/i);
+    const m = b.text.match(/(?:©|\(c\)|copyright|&copy;)[^\d]{0,60}(?<!\d)((?:19|20)\d\d)(?!\d)(?:\s*[-–—/]\s*((?:19|20)?\d\d))?|((?:19|20)\d\d)(?:\s*[-–—]\s*((?:19|20)\d\d))?\s*(?:©|\(c\))/i);
     if (m) {
-      const nums = [m[1], m[2], m[3], m[4]].filter(Boolean).map((n) => (n.length === 2 ? 2000 + +n : +n)).filter((n) => n <= year + 1);
+      if (b.text.includes(String(year))) { years.push({ y: year, e: { quote: "", where: b.where } }); continue; }
+      const nums = [m[1], m[2], m[3], m[4]].filter(Boolean).map((n) => (n.length === 2 ? 2000 + +n : +n)).filter((n) => n <= year + 1 && !new RegExp(`since\\s*${n}`, "i").test(b.text));
       if (nums.length) years.push({ y: Math.max(...nums), e: { quote: clip(b.text, 140), where: b.where } });
     }
   }
@@ -332,24 +354,27 @@ export function auditWebsite(site: SiteInput, sector: Sector, asOf: Date): Mater
   // ── Path to purchase ──────────────────────────────────────────────
   const anyLink = (re: RegExp) => pages.some((p) => p.$("a[href], area[href]").toArray().some((e) => re.test(`${accessibleName(p.$, e)} ${safeDecode(p.$(e).attr("href") ?? "")}`)));
   const direct = pages.some((p) => p.$('a[href^="tel:" i], a[href^="mailto:" i], a[href*="wa.me" i], a[href*="whatsapp" i], a[href*="maps.google" i], a[href*="google.com/maps" i], a[href*="goo.gl/maps" i], a[href*="maps.app" i], a[href*="m.me/" i], a[href*="calendly" i], address').length > 0 || p.$("textarea, input[type=email], input[type=tel]").length > 0);
-  const written = /[\w.+-]+(?:@|\s?\[at\]\s?|\s?\(at\)\s?)[\w-]+\.\w{2,}|(?:\+|\(0|\b0)\d[\d\s().\-/]{6,}\d|\b\(?\d{3}\)?[\s.-]\d{3}[\s.-]\d{4}\b|\b\d{2,4}[-\s.]\d{3,4}[-\s.]\d{3,4}\b/.test(joined) || /data-cfemail|cdn-cgi\/l\/email-protection/i.test(home.html);
+  const written = PHONE_OR_EMAIL.test(joined) || /data-cfemail|cdn-cgi\/l\/email-protection/i.test(home.html);
   const reachable = direct || written || anyLink(CONTACT);
+  // When the menu is made of unnamed pictures, a contact link may be there that only sighted visitors can see.
+  const unreadableMenu = home.$("a[href]").toArray().filter((e) => !accessibleName(home.$, e) && !isHidden(home.$, e)).length >= 3;
   check("site-contact", "Visitors can find a way to get in touch", !reachable && {
     ruleId: "site-contact", dimension: "Path to purchase", severity: "critical", confidence: "probable",
     title: "No way to contact the company was found",
     impact: "A visitor who wants to buy has no next step. It also makes the business look unverifiable.",
     evidence: [obs("No phone number, email address, contact form, map or contact link was found", pages.map((p) => p.path).join(", "))], occurrences: 1,
     fix: "Put a phone number or email in the header of every page and add a contact page.", authorities: ["ecommerce"], effort: "A few hours",
-  }, !thin);
+  }, !thin && !(unreadableMenu && !reachable));
 
-  const actions = home.$("a[href], button, input[type=submit], input[type=button]").toArray().some((e) => ACTION.test(accessibleName(home.$, e))) || home.$("form textarea, form input[type=email], form input[type=tel], a[href^='tel:' i], a[href*='wa.me' i]").length > 0;
+  const homeWritten = PHONE_OR_EMAIL.test(home.blocks.map((b) => b.text).join(" "));
+  const actions = homeWritten || home.$("a[href]").toArray().some((e) => CONTACT.test(accessibleName(home.$, e))) || home.$("a[href], button, input[type=submit], input[type=button]").toArray().some((e) => ACTION.test(accessibleName(home.$, e))) || home.$("form textarea, form input[type=email], form input[type=tel], a[href^='tel:' i], a[href*='wa.me' i]").length > 0;
   check("site-action", "The home page asks the visitor to do something", !actions && {
     ruleId: "site-action", dimension: "Path to purchase", severity: "high", confidence: "probable",
     title: "The home page never asks the visitor to do anything",
     impact: "Interested people need a clear next step. Without a button to call, book, buy or ask for a price, most read and leave.",
     evidence: [obs("No button, link or form that invites an enquiry, booking or purchase was found", home.path)], occurrences: 1,
     fix: "Choose the one action that starts a sale and put it in a button near the top, repeated at the end.", example: "Get a price in 24 hours", authorities: [], effort: "A few hours",
-  }, !thin && language !== "und");
+  }, !thin && language !== "und" && !(unreadableMenu && !actions));
 
   const longForms: Evidence[] = [];
   const binaryGender: Evidence[] = [];
@@ -396,7 +421,8 @@ export function auditWebsite(site: SiteInput, sector: Sector, asOf: Date): Mater
   // ── Legal ─────────────────────────────────────────────────────────
   const found = TRACKERS.filter(([, re]) => pages.some((p) => re.test(p.html))).map(([n]) => n);
   const collects = pages.some((p) => p.$("form").toArray().some((f) => p.$(f).find("input[type=email], input[type=tel], textarea, input[name*='mail' i], input[name*='phone' i]").length > 0));
-  const privacyLink = anyLink(PRIVACY_STRICT);
+  // French sites usually keep the privacy notice inside “mentions légales”.
+  const privacyLink = anyLink(PRIVACY_STRICT) || anyLink(/mentions[- ]l[ée]gales/i) || pages.some((p) => p.$("a.privacyPolicy, a.iubenda-embed").length > 0);
   check("legal-privacy", "A privacy notice is linked", !privacyLink && {
     ruleId: "legal-privacy", dimension: "Legal and compliance", severity: "high", confidence: anyLink(PRIVACY) ? "probable" : "confirmed",
     title: "Personal data is collected without a link to a privacy notice",
@@ -415,7 +441,9 @@ export function auditWebsite(site: SiteInput, sector: Sector, asOf: Date): Mater
   }, european && found.length > 0);
 
   // ── Wording ───────────────────────────────────────────────────────
-  const copy = runCopyRules(allText, { material: "website", language, sector });
+  // “I”, “my” and “me” on a company site are nearly always a customer’s review, marked up or not.
+  const own = language !== "en" ? allText : allText.filter((b) => !/\b(?:I|I['’](?:m|ve|d|ll)|my|me)\b/.test(b.text));
+  const copy = runCopyRules(own, { material: "website", language, sector });
   findings.push(...copy.findings);
   const hit = new Set(copy.findings.map((f) => f.ruleId));
   for (const r of copy.ran) if (!hit.has(r.id)) passed.push({ ruleId: r.id, label: PASS_LABEL[r.id] ?? `No instance of: ${r.title.toLowerCase()}`, asset: name });
@@ -463,9 +491,15 @@ function syllables(word: string): number {
   return Math.max(1, (w.replace(/(?:[^laeiouy]es|ed|[^laeiouy]e)$/, "").replace(/^y/, "").match(/[aeiouy]{1,2}/g) ?? []).length);
 }
 
+/** Menus and spec sheets run together as “Mono Cartons Shrink Sleeves…”. They are not sentences. */
+function isLabelList(s: string): boolean {
+  const ws = s.match(/[A-Za-z][A-Za-z'’-]*/g) ?? [];
+  return ws.length >= 8 && ws.filter((w) => /^[A-Z]/.test(w)).length / ws.length > 0.55;
+}
+
 /** Reading level and “we versus you”, for running English prose. */
 export function proseChecks(blocks: TextBlock[], where: string): { reading: RawFinding | null; aboutUs: RawFinding | null; proseWords: number } {
-  const sents = blocks.flatMap((b) => b.text.split(/(?<=[.!?])\s+/).map((s) => ({ s: s.trim(), where: b.where }))).filter((x) => countWords(x.s) >= 4);
+  const sents = blocks.flatMap((b) => b.text.split(/(?<=[.!?])\s+/).map((s) => ({ s: s.trim(), where: b.where }))).filter((x) => countWords(x.s) >= 4 && !/https?:\/\//.test(x.s) && !isLabelList(x.s));
   const ws = sents.flatMap((x) => x.s.match(/[A-Za-z][A-Za-z'’-]*/g) ?? []);
   const proseWords = ws.length;
   let reading: RawFinding | null = null;

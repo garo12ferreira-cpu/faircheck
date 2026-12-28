@@ -70,7 +70,7 @@ ${r.findings.length ? `<ul class="fc-counts">${counts.filter(([, n]) => n).map((
     .join("")}</tbody></table></section>
 
 ${r.findings.length ? `<section><h2>3. Findings at a glance</h2>
-<table class="fc-dims"><thead><tr><th>Area</th><th class="fc-num">Score</th><th class="fc-num">Issues</th></tr></thead><tbody>${scored.map((d) => `<tr><td>${d.dimension}</td><td class="fc-num"><span class="fc-bar" aria-hidden="true"><i style="width:${d.score}%"></i></span>${d.score}</td><td class="fc-num">${d.findings}</td></tr>`).join("")}</tbody></table>
+<table class="fc-dims"><thead><tr><th>Area</th><th class="fc-num">Score</th><th class="fc-num">Issues</th></tr></thead><tbody>${scored.map((d) => `<tr><td>${d.dimension}</td><td class="fc-num"><span class="fc-bar" aria-hidden="true"><i style="width:${d.score}%"></i></span><span class="fc-score-n">${d.score}</span></td><td class="fc-num">${d.findings}</td></tr>`).join("")}</tbody></table>
 <table><thead><tr><th>No.</th><th>Severity</th><th>Issue</th>${many ? "<th>Material</th>" : ""}<th>Time to fix</th></tr></thead><tbody>${r.findings
     .map((f) => `<tr><td><a href="#${f.id}">${f.id}</a></td><td><span class="fc-sev fc-${f.severity}">${SEV[f.severity]}</span></td><td>${esc(f.title)}</td>${many ? `<td>${esc(f.asset)}</td>` : ""}<td>${esc(f.effort)}</td></tr>`)
     .join("")}</tbody></table></section>
@@ -108,12 +108,12 @@ export const REPORT_CSS = `
 .fc-cover{padding-bottom:2rem}.fc-kind{color:var(--ink2);margin:0!important}
 .fc-cover dl{display:flex;flex-wrap:wrap;gap:.8rem 2.4rem;margin:0}.fc-cover dt{color:var(--ink3);font-size:.85rem}.fc-cover dd{margin:0}
 .fc-verdict{display:grid;grid-template-columns:auto 1fr;gap:1.8rem;align-items:start}
-.fc-score{line-height:1.1}.fc-score strong{display:block;font-size:3.4rem;background:linear-gradient(var(--marker),var(--marker)) 0 88%/100% .3em no-repeat}.fc-score span{color:var(--ink3);font-size:.85rem}
+.fc-score{line-height:1.1;justify-self:start}.fc-score strong{display:block;font-size:3.4rem;background:linear-gradient(var(--marker),var(--marker)) 0 88%/100% .3em no-repeat}.fc-score span{color:var(--ink3);font-size:.85rem}
 .fc-report ul.fc-counts{display:flex;flex-wrap:wrap;gap:.3rem 1.6rem;list-style:none;padding:0;margin-top:1rem}
 .fc-sev{font-weight:700;font-size:.88rem;white-space:nowrap}.fc-sev::before{content:"";display:inline-block;width:.6rem;height:.6rem;border-radius:2px;margin-right:.4rem;background:currentColor}
 .fc-critical{color:#8a1010}.fc-high{color:#b42318}.fc-medium{color:#935407}.fc-low{color:#3d5a80}
 .fc-report table{width:100%;border-collapse:collapse;margin:0 0 1.6rem;font-size:.93rem}.fc-report th{text-align:left;color:var(--ink3);font-weight:400;font-size:.85rem}.fc-report th,.fc-report td{padding:.55rem .8rem .55rem 0;border-bottom:1px solid var(--rule);vertical-align:top}.fc-report .fc-num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
-.fc-bar{display:inline-block;width:7rem;height:.5rem;background:#e8edf8;margin-right:.7rem;vertical-align:middle}.fc-bar i{display:block;height:100%;background:#2a5bd7}
+.fc-bar{display:inline-block;width:7rem;height:.5rem;background:#e8edf8;margin-right:.7rem;vertical-align:middle}.fc-bar i{display:block;height:100%;background:#2a5bd7}.fc-score-n{display:inline-block;min-width:2em}
 .fc-finding{padding:1.6rem 0;border-top:1px solid var(--rule);scroll-margin-top:1rem}.fc-finding:first-of-type{border-top:0;padding-top:.4rem}
 .fc-report .fc-meta{display:flex;flex-wrap:wrap;gap:.2rem 1.1rem;color:var(--ink3);font-size:.88rem;margin:0}
 .fc-finding dl{display:grid;grid-template-columns:9.5rem minmax(0,1fr);gap:.8rem 1.4rem;margin:0}.fc-finding dt{color:var(--ink2);font-size:.92rem;font-weight:700}.fc-finding dd{margin:0}.fc-finding dd>:last-child{margin-bottom:0}

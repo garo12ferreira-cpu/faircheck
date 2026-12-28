@@ -7,7 +7,7 @@ import { DIMENSIONS, SEVERITY_ORDER, type AuditInput, type AuditReport, type Fin
 
 export * from "./types";
 
-const DEDUCTION: Record<Severity, number> = { critical: 40, high: 22, medium: 10, low: 4 };
+const DEDUCTION: Record<Severity, number> = { critical: 60, high: 30, medium: 14, low: 5 };
 
 export type RuleRun = { report: AuditReport; materials: MaterialResult[] };
 
@@ -66,7 +66,7 @@ export function finalize(r: AuditReport): void {
   const scored = r.dimensionScores.filter((d) => d.score !== null).map((d) => d.score!);
   const mean = scored.reduce((a, b) => a + b, 0) / scored.length;
   // The weakest area pulls the total down: a buyer lost there does not see the rest.
-  r.score = Math.round(mean * 0.7 + Math.min(...scored) * 0.3);
+  r.score = Math.round(mean * 0.5 + Math.min(...scored) * 0.5);
 
   const n = (s: Severity) => r.findings.filter((f) => f.severity === s).length;
   r.verdict = n("critical") || n("high") >= 4 ? "Serious problems" : n("high") || n("medium") >= 4 ? "Needs work" : r.findings.length ? "Minor issues" : "In good shape";

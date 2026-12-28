@@ -6,6 +6,7 @@
 
 import type { Confidence, Dimension, Effort, Material, RawFinding, Sector, Severity, TextBlock } from "./types";
 import { clip } from "./html";
+import { wholeWords } from "./language";
 
 type CopyRule = {
   id: string;
@@ -27,7 +28,7 @@ type CopyRule = {
 
 const ROLE = "(?:user|customer|client|buyer|owner|manager|director|boss|ceo|founder|engineer|developer|doctor|patient|employee|candidate|applicant|driver|traveller|traveler|investor|homeowner|student|contractor|accountant|professional|executive|entrepreneur|leader)";
 
-export const COPY_RULES: CopyRule[] = [
+const RULES: CopyRule[] = [
   // ── Bias and inclusion ──────────────────────────────────────────────
   {
     id: "bias-gender-only", dimension: "Bias and inclusion", severity: "high", confidence: "probable",
@@ -40,7 +41,7 @@ export const COPY_RULES: CopyRule[] = [
     authorities: ["equality"], effort: "Under an hour",
   },
   {
-    id: "bias-gendered-job", dimension: "Bias and inclusion", severity: "medium", confidence: "confirmed",
+    id: "bias-gendered-job", dimension: "Bias and inclusion", severity: "medium", confidence: "probable",
     pattern: /\b(?:salesm[ae]n|saleswom[ae]n|businessm[ae]n|foreman|foremen|chairman|middlem[ae]n|handym[ae]n|tradesm[ae]n|craftsm[ae]n|workm[ae]n|repairm[ae]n|repairman|delivery ?m[ae]n|cameram[ae]n|draftsm[ae]n|draughtsm[ae]n|spokesm[ae]n|cleaning lady|cleaning ladies|waitress(?:es)?|stewardess(?:es)?|right[- ]hand man|man[- ]hours?|manpower|workmanlike)\b/i,
     unless: /\b(?:Craftsman (?:style|home|bungalow|tools)|and (?:sales|business|trades|crafts)wom[ae]n|or (?:sales|business|trades|crafts)wom[ae]n)\b|\b(?:Handyman|Craftsman|Tradesman|Workman|Chairman) [A-Z]|(?:[A-Z]\w+ )(?:Handyman|Craftsmen|Tradesmen)\b/,
     title: "Job titles and effort described as male or female",
@@ -52,7 +53,7 @@ export const COPY_RULES: CopyRule[] = [
   {
     id: "bias-generic-he", dimension: "Bias and inclusion", severity: "medium", confidence: "probable",
     pattern: new RegExp(`\\b(?:the|a|an|each|every|any|your)\\s+(?:\\w+\\s+)?${ROLE}\\b[^.!?]{0,60}\\b(?:he|his|him|himself|she|her|herself)\\b`, "i"),
-    unless: /\b(?:he or she|his or her|him or her|he\/she|his\/her|she\/he|s\/he)\b/i,
+    unless: /\b(?:dealing with|recommend\w*|he or she|his or her|him or her|he\/she|his\/her|she\/he|s\/he)\b|[A-Z][\w.]+, (?:the|our|an?) /,
     title: "A generic customer or employee is assumed to be one gender",
     impact: "Half your readers are told, quietly, that you pictured someone else. In sales material that lands with the person you are trying to persuade.",
     fix: "Write to the reader as “you”, or use “they”.",
@@ -69,7 +70,7 @@ export const COPY_RULES: CopyRule[] = [
     authorities: ["ucpd"], effort: "Under an hour",
   },
   {
-    id: "bias-address-men", dimension: "Bias and inclusion", severity: "medium", confidence: "confirmed",
+    id: "bias-address-men", on: ["ad", "sales"], dimension: "Bias and inclusion", severity: "medium", confidence: "confirmed",
     pattern: /\b(?:dear sirs?\b(?! ?(?:\/|or|and) ?madam)|^gentlemen[,:]|(?:hey|hi|hello|thanks|thank you) guys\b|you guys\b)/i,
     title: "Greets the reader as a man",
     impact: "The first line decides whether the message is read. A greeting that misses the reader tells them it is a mass mailing.",
@@ -183,8 +184,8 @@ export const COPY_RULES: CopyRule[] = [
   // ── Claims ──────────────────────────────────────────────────────────
   {
     id: "claim-superlative", dimension: "Trust and credibility", severity: "medium", confidence: "probable",
-    pattern: /\b(?:(?:the|your|as|are|is) (?:(?:uk|us|usa|world|country|city|region|state|nation|area|industry|australia|canada|india|america|britain|ireland|london)['’]?s? )?(?:number one|no\. ?1|#1|most trusted|most reliable|most experienced|cheapest|finest) \w+|(?:the|(?:uk|usa|world|country|city|region|state|nation|area|industry|australia|canada|india|america|britain|ireland|london)['’]s) (?:very )?(?:best|leading|number one|no\. ?1|#1|top|premier|largest|biggest) (?:\w+ ){0,3}?(?:company|companies|agency|agencies|provider|supplier|service|services|firm|team|specialists?|experts?|shop|store|restaurant|clinic|brand|solution|platform|software|product|manufacturer|choice|contractor|dealer|school|studio)|world[- ]class|best[- ]in[- ]class|second to none|unrivall?ed|unparalleled|unbeatable (?:quality|service|prices?))\b/i,
-    unless: /\b(?:award|awarded|winner|voted|according to|ranked|rated|survey|source:|certified by|as seen in|one of the|find the|choose the|finding the|choosing the|get the|make the|be the|to be|strive|aim|helps?|if you)\b/i,
+    pattern: /\b(?:(?:the|your|as|are|is) (?:(?:uk|us|usa|world|country|city|region|state|nation|area|industry|australia|canada|india|america|britain|ireland|london)['’]?s? )?(?:number one|no\. ?1|#1|most trusted|most reliable|most experienced|cheapest) \w+|(?:the|(?:uk|usa|world|country|city|region|state|nation|area|industry|australia|canada|india|america|britain|ireland|london)['’]s) (?:very )?(?:best|leading|number one|no\. ?1|#1|top|premier|largest|biggest) (?:\w+ ){0,3}?(?:company|companies|agency|agencies|provider|supplier|service|services|firm|team|specialists?|experts?|shop|store|restaurant|clinic|brand|solution|platform|software|product|manufacturer|choice|contractor|dealer|school|studio)|world[- ]class|best[- ]in[- ]class|second to none|unrivall?ed|unparalleled|unbeatable (?:quality|service|prices?))\b/i,
+    unless: /\b(?:award|awarded|winner|voted|according to|ranked|rated|survey|source:|certified by|as seen in|one of the|some of|hir(?:e|ed|ing)|gett?ing the|possible|find the|choose the|finding the|choosing the|get the|make the|be the|to be|strive|aim|helps?|if you)\b|\bnot (?:always |necessarily )?(?:the|your)\b|cheapest (?:quote|option|price|bid)/i,
     title: "Superlative claims with nothing to back them up",
     impact: "Every competitor says the same thing, so the reader discounts it, and often the sentences around it. An objective claim such as “number one” also needs evidence behind it.",
     fix: "Replace each one with a fact the reader can check: a number, a named client, a rating with its source, a guarantee.",
@@ -194,7 +195,7 @@ export const COPY_RULES: CopyRule[] = [
   {
     id: "claim-guarantee", dimension: "Legal and compliance", severity: "high", confidence: "probable",
     pattern: /\b(?:guaranteed (?:results?|returns?|profits?|income|success|rankings?|approval|savings|weight loss)|(?:results?|success|profits?|approval|returns?) (?:are |is )?(?:100% )?guaranteed|we guarantee (?:results|success|(?:you )?(?:will|a profit|more|page one|first page))|100% (?:guaranteed|risk[- ]free|safe|effective|success(?: rate)?)|(?:completely|totally|absolutely) risk[- ]free|risk[- ]free (?:investment|returns?)|never fails|cannot fail|can['’]t lose)\b/i,
-    unless: /\b(?:not guaranteed|no guarantee|cannot (?:be )?guarantee|money[- ]back|or your money|refund|satisfaction)\b/i,
+    unless: /\b(?:not guaranteed|no guarantee|cannot (?:be )?guarantee|money[- ]back|or your money|refund|satisfaction|income supplement|minimum income)\b/i,
     title: "Promises a result no one can guarantee",
     impact: "Experienced buyers read an absolute promise as a warning sign. If one customer does not get the result, the sentence becomes their complaint.",
     fix: "Say what you control: the work, the timescale and what happens if it goes wrong.",
@@ -224,7 +225,7 @@ export const COPY_RULES: CopyRule[] = [
   {
     id: "claim-green", dimension: "Legal and compliance", severity: "medium", confidence: "probable",
     pattern: /\b(?:eco[- ]?friendly|environmentally friendly|100% (?:green|natural|sustainable)|(?:carbon|climate)[- ]neutral|planet[- ]friendly|good for the planet|chemical[- ]free|non[- ]toxic|green (?:product|cleaning|energy) (?:solution|company))\b/i,
-    unless: /\b(?:certified|FSC|Ecolabel|Energy Star|GOTS|B Corp|ISO 14001|because|made from \d+%)\b/i,
+    unless: /\b(?:certified|FSC|Ecolabel|Energy Star|GOTS|B Corp|ISO 14001|because|made from \d+%|including|such as|using only|no \w+ (?:required|needed)|landfill)\b/i,
     title: "Vague environmental claim",
     impact: "Buyers who care about this are the ones most likely to ask “says who?”. Broad green claims without proof are now restricted in the EU and discouraged in the US.",
     fix: "Name the specific, checkable fact, or the certificate.",
@@ -233,7 +234,7 @@ export const COPY_RULES: CopyRule[] = [
   },
   {
     id: "claim-urgency", dimension: "Trust and credibility", severity: "medium", confidence: "probable",
-    pattern: /\b(?:act (?:now|fast)|(?:last|final) chance|hurry(?:,| up|!| while)|while (?:stocks?|supplies) lasts?|(?:only|just) (?:a few|\d+) (?:left|spots|places|seats) (?:left|remaining|available)?|(?:today|24 hours|48 hours) only|only today|limited time (?:only|offer)|offer (?:ends|expires) (?:soon|today|tonight|midnight)|don['’]t miss out|before it['’]?s too late|selling fast)/i,
+    pattern: /\b(?:act (?:now|fast)|(?:last|final) chance|hurry(?:,| up|!| while)|while (?:stocks?|supplies) lasts?|(?:only|just) (?:a few|\d+) (?:left|spots|places|seats) (?:left|remaining|available)?|(?:today|24 hours|48 hours) only|only today|limited time (?:only|offer)|offer (?:ends|expires) (?:soon|today|tonight|midnight)|don['’]t miss out(?! on)|before it['’]?s too late|selling fast)/i,
     title: "Pressure without a date or a reason",
     impact: "Urgency that never expires teaches returning visitors that nothing you say about time is true. A false deadline is an unfair commercial practice in the EU and the UK.",
     fix: "Give the real end date or the real stock figure. If there is none, delete the line.",
@@ -272,7 +273,7 @@ export const COPY_RULES: CopyRule[] = [
   // ── Clarity ─────────────────────────────────────────────────────────
   {
     id: "clarity-jargon", dimension: "Clarity of message", severity: "medium", confidence: "confirmed",
-    pattern: /\b(?:synerg(?:y|ies|istic|ize|ise)|paradigm shift|holistic (?:solutions?|approach)|end[- ]to[- ]end solutions?|cutting[- ]edge|state[- ]of[- ]the[- ]art|game[- ]chang(?:er|ing)|move the needle|low[- ]hanging fruit|best[- ]of[- ]breed|turnkey solutions?|value[- ]added|next[- ]generation solutions?|innovative solutions?|tailored solutions|bespoke solutions|leverag(?:e|ing) (?:our|the|your|synerg\w+|cutting)|mission[- ]critical|seamless(?:ly)? integrat\w+|empower(?:ing)? (?:businesses|organi[sz]ations|companies)|revolutioni[sz](?:e|ing)|disrupt(?:ive|ing) (?:the|solutions?|innovation|technolog\w+)|thought leaders?(?:hip)?)\b/i,
+    pattern: /\b(?:synerg(?:ies|istic|i[sz]e)|paradigm shift|holistic (?:solutions?|approach)|end[- ]to[- ]end solutions?|cutting[- ]edge|state[- ]of[- ]the[- ]art|game[- ]chang(?:er|ing)|move the needle|low[- ]hanging fruit|best[- ]of[- ]breed|turnkey solutions?|value[- ]added|next[- ]generation solutions?|innovative solutions?|tailored solutions|bespoke solutions|leverag(?:e|ing) (?:our|the|your|synerg\w+|cutting)|mission[- ]critical|seamless(?:ly)? integrat\w+|empower(?:ing)? (?:businesses|organi[sz]ations|companies)|revolutioni[sz](?:e|ing)|disrupt(?:ive|ing) (?:the|solutions?|innovation|technolog\w+)|thought leaders?(?:hip)?)\b/i,
     title: "Stock phrases that say nothing specific",
     impact: "A visitor decides in seconds whether you solve their problem. These words could sit on any company’s page, so they answer nothing.",
     fix: "Replace each phrase with what you do, for whom, and what changes for them.",
@@ -291,6 +292,8 @@ export function sentences(text: string): string[] {
 }
 
 const QUOTE_BLOCK = /^[“"«„'‘].{15,}[”"»“'’]?(?:\s*[-–—].*)?$/;
+
+export const COPY_RULES = RULES.map((r) => ({ ...r, pattern: wholeWords(r.pattern), unless: r.unless && wholeWords(r.unless) }));
 
 export function runCopyRules(blocks: TextBlock[], opts: { material: Material; language: string; sector: Sector }): { findings: RawFinding[]; ran: CopyRule[] } {
   const rules = COPY_RULES.filter(

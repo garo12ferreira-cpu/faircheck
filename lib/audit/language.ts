@@ -1,6 +1,15 @@
 // Small language detector. Wording rules are written per language, so running
 // English rules on a Portuguese site would produce nonsense findings.
 
+const L = "[\\w\\u00C0-\\u024F]";
+const EDGE = `(?:(?<=${L})(?!${L})|(?<!${L})(?=${L}))`;
+
+/**
+ * JavaScript's \b treats accented letters as gaps between words, so /\bcialis\b/
+ * matches inside "spécialisées". This swaps in an edge that knows those letters.
+ */
+export const wholeWords = (re: RegExp) => new RegExp(re.source.replaceAll("\\b", EDGE), re.flags);
+
 const STOPWORDS: Record<string, string[]> = {
   en: "the and of to in is you for with that on are your we our this from be have it as or by".split(" "),
   es: "de la que el en y los del las por con para una su es al lo como más pero sus nuestro nuestra".split(" "),
@@ -13,6 +22,12 @@ const STOPWORDS: Record<string, string[]> = {
   da: "og at det som en på er af for med den til ikke om et vi os vores han men var fra du dig kan".split(" "),
   pl: "i w na z do że się nie jest to o jak dla po od przez oraz są nasze nas naszych".split(" "),
   tr: "ve bir bu için ile da de çok daha olarak olan gibi en ne her kadar sonra biz".split(" "),
+  cs: "a v na se je že s z do o k pro jsme jsou nebo které který jako od při naše vám vás také by".split(" "),
+  sk: "a v na sa je že s z do o k pre sme sú alebo ktoré ktorý ako od pri naše vám vás tiež by".split(" "),
+  ro: "și de la în cu pe a din pentru care este sunt sau nu mai prin ce al ale va noastre noastră".split(" "),
+  hu: "a az és hogy nem is egy van ez meg de csak vagy mint már kell majd minden ha el".split(" "),
+  fi: "ja on ei se että oli hän ovat tai myös kun sekä voi mutta niin kuin joka meillä sinun".split(" "),
+  hr: "i za se da su od kao koji koje ili iz po što smo vam naše".split(" "),
   id: "yang dan di untuk dengan dari ini kami anda adalah dalam pada akan atau tidak juga".split(" "),
 };
 
@@ -31,7 +46,7 @@ const SCRIPTS: [string, RegExp][] = [
 export const LANGUAGE_NAMES: Record<string, string> = {
   en: "English", es: "Spanish", pt: "Portuguese", fr: "French", de: "German", it: "Italian", nl: "Dutch", sv: "Swedish",
   da: "Danish or Norwegian", pl: "Polish", tr: "Turkish", id: "Indonesian or Malay", ja: "Japanese", ko: "Korean", zh: "Chinese",
-  ru: "a Cyrillic-script language", ar: "an Arabic-script language", he: "Hebrew", el: "Greek", th: "Thai", hi: "Hindi",
+  ru: "a Cyrillic-script language", ar: "an Arabic-script language", he: "Hebrew", el: "Greek", cs: "Czech", sk: "Slovak", ro: "Romanian", hu: "Hungarian", fi: "Finnish", hr: "Croatian, Serbian or Bosnian", th: "Thai", hi: "Hindi",
   und: "not identified",
 };
 
