@@ -2,6 +2,7 @@ import Link from "next/link";
 
 import { Site, Start } from "@/components/Site";
 import { Tabs } from "@/components/Tabs";
+import { getContent } from "@/lib/site/store";
 
 const NOTES = [
   { text: "We are the UK’s leading heating company.", sev: "Medium", cls: "sev-medium", title: "A claim with nothing behind it", fix: "Say how many boilers you have fitted, and since when." },
@@ -9,26 +10,14 @@ const NOTES = [
   { text: "Are you broke after Christmas?", sev: "High", cls: "sev-high", title: "Tells the reader about their finances", fix: "Meta rejects adverts like this. Lead with the price instead." },
 ];
 
-const MATERIALS = [
-  { key: "website", name: "Website", body: "Give the address. FairCheck reads the home page and the main pages for missing contact details, dead links, forms that turn people away, pages a phone or a screen reader cannot use, and claims nobody believes." },
-  { key: "ads", name: "Adverts", body: "Paste the words and the audience settings. It checks for promises you cannot prove, wording that shuts people out, platform rules, and whether the reader knows what to do next." },
-  { key: "sales", name: "Sales material", body: "Upload decks, brochures, proposals, emails and call scripts. It looks for assumptions about who the buyer is, missing proof, leftover blanks and endings that ask for nothing." },
-];
-
-const PARTS = [
-  ["Where", "The exact sentence, field or line of code, and the page it is on."],
-  ["Why it costs you clients", "Who leaves at that point, and what they think when they do."],
-  ["How to fix it", "The change to make, replacement wording and how long it takes."],
-  ["Rules and standards", "The law, accessibility standard or platform policy involved, and where it applies."],
-];
-
-export default function Landing() {
+export default async function Landing() {
+  const t = (await getContent()).home;
   return (
     <Site>
         <section className="mx-auto grid max-w-6xl gap-12 px-6 pb-20 pt-16 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:items-center lg:pt-24">
           <div className="max-w-xl">
-            <h1 className="t-display">Find out what is costing you clients.</h1>
-            <p className="t-lead mt-6">FairCheck audits your website, adverts and sales material for bias and other flaws that make buyers leave. You get a detailed report on where each one is and how to fix it.</p>
+            <h1 className="t-display">{t.title}</h1>
+            <p className="t-lead mt-6 whitespace-pre-line">{t.lead}</p>
             <div className="mt-8 flex flex-wrap items-center gap-3">
               <Start label="Audit my company" />
               <Link href="/sample" className="btn btn-secondary">Read a sample report</Link>
@@ -46,9 +35,9 @@ export default function Landing() {
 
         <section className="border-t" style={{ borderColor: "var(--rule)" }}>
           <div className="mx-auto max-w-6xl px-6 py-20">
-            <h2 className="t-h2 max-w-2xl">What it reads</h2>
+            <h2 className="t-h2 max-w-2xl">{t.readsTitle}</h2>
             <div className="mt-6">
-              <Tabs label="What FairCheck reads" tabs={MATERIALS.map((m) => ({ key: m.key, label: m.name, content: <p className="max-w-[62ch] t-lead">{m.body}</p> }))} />
+              <Tabs label="What FairCheck reads" tabs={t.reads.map((m, i) => ({ key: String(i), label: m.title, content: <p className="max-w-[62ch] t-lead whitespace-pre-line">{m.body}</p> }))} />
             </div>
           </div>
         </section>
@@ -56,21 +45,21 @@ export default function Landing() {
         <section style={{ background: "var(--paper-2)" }}>
           <div className="mx-auto grid max-w-6xl gap-12 px-6 py-20 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
             <div>
-              <h2 className="t-h2">A report you can act on</h2>
-              <p className="mt-4 soft">Written like a legal memo: summary, evidence, reasoning, remedy. Every finding quotes your own material, and the action plan puts the urgent fixes first.</p>
+              <h2 className="t-h2">{t.reportTitle}</h2>
+              <p className="mt-4 soft whitespace-pre-line">{t.reportBody}</p>
               <Link href="/sample" className="text-link mt-4 inline-block">Read a sample report</Link>
             </div>
             <dl>
-              {PARTS.map(([t, b]) => (
-                <div key={t} className="border-t py-4" style={{ borderColor: "var(--rule-strong)" }}><dt className="font-bold">{t}</dt><dd className="soft">{b}</dd></div>
+              {t.parts.map((p, i) => (
+                <div key={i} className="border-t py-4" style={{ borderColor: "var(--rule-strong)" }}><dt className="font-bold">{p.title}</dt><dd className="soft whitespace-pre-line">{p.body}</dd></div>
               ))}
             </dl>
           </div>
         </section>
 
         <section className="mx-auto max-w-6xl px-6 py-20">
-          <h2 className="t-h2">Two reviewers, and neither is taken on trust</h2>
-          <p className="mt-4 max-w-[62ch] soft">Fixed checks run first and give the same answer every time. Then an AI reviewer reads for tone and context. Its findings count only if the words it quotes really are in your material.</p>
+          <h2 className="t-h2">{t.trustTitle}</h2>
+          <p className="mt-4 max-w-[62ch] soft whitespace-pre-line">{t.trustBody}</p>
           <div className="mt-8"><Start label="Start an audit" /></div>
         </section>
     </Site>
