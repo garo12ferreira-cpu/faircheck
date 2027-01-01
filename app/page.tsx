@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Show, SignInButton, SignUpButton, UserButton } from "@clerk/nextjs";
 
 import { Logo } from "@/components/Logo";
+import { Tabs } from "@/components/Tabs";
 
 const NOTES = [
   { text: "We are the UK’s leading heating company.", sev: "Medium", cls: "sev-medium", title: "A claim with nothing behind it", fix: "Say how many boilers you have fitted, and since when." },
@@ -10,9 +11,9 @@ const NOTES = [
 ];
 
 const MATERIALS = [
-  { name: "Your website", body: "Give the address. FairCheck reads the home page and the main pages for missing contact details, dead links, forms that turn people away, pages a phone or a screen reader cannot use, and claims nobody believes." },
-  { name: "Your adverts", body: "Paste the words and the audience settings. It checks for promises you cannot prove, wording that shuts people out, platform rules, and whether the reader knows what to do next." },
-  { name: "Your sales material", body: "Upload decks, brochures, proposals, emails and call scripts. It looks for assumptions about who the buyer is, missing proof, leftover blanks and endings that ask for nothing." },
+  { key: "website", name: "Website", body: "Give the address. FairCheck reads the home page and the main pages for missing contact details, dead links, forms that turn people away, pages a phone or a screen reader cannot use, and claims nobody believes." },
+  { key: "ads", name: "Adverts", body: "Paste the words and the audience settings. It checks for promises you cannot prove, wording that shuts people out, platform rules, and whether the reader knows what to do next." },
+  { key: "sales", name: "Sales material", body: "Upload decks, brochures, proposals, emails and call scripts. It looks for assumptions about who the buyer is, missing proof, leftover blanks and endings that ask for nothing." },
 ];
 
 const PARTS = [
@@ -68,13 +69,9 @@ export default function Landing() {
         <section className="border-t" style={{ borderColor: "var(--rule)" }}>
           <div className="mx-auto max-w-6xl px-6 py-20">
             <h2 className="t-h2 max-w-2xl">What it reads</h2>
-            <dl className="mt-8">
-              {MATERIALS.map((m) => (
-                <div key={m.name} className="grid gap-2 border-t py-7 md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] md:gap-12" style={{ borderColor: "var(--rule)" }}>
-                  <dt className="t-h3">{m.name}</dt><dd className="max-w-[62ch] soft">{m.body}</dd>
-                </div>
-              ))}
-            </dl>
+            <div className="mt-6">
+              <Tabs label="What FairCheck reads" tabs={MATERIALS.map((m) => ({ key: m.key, label: m.name, content: <p className="max-w-[62ch] t-lead">{m.body}</p> }))} />
+            </div>
           </div>
         </section>
 

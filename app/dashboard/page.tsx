@@ -5,6 +5,7 @@ import { UserButton, useUser } from "@clerk/nextjs";
 
 import { Logo } from "@/components/Logo";
 import { Report } from "@/components/Report";
+import { Tabs } from "@/components/Tabs";
 import { ACCEPTED, extractFile } from "@/lib/audit/extract";
 import { AD_PLATFORMS, SALES_KINDS, SECTORS, type AdPlatform, type AuditReport, type SalesKind, type Sector } from "@/lib/audit/types";
 
@@ -146,7 +147,7 @@ export default function Dashboard() {
         {tab === "new" && (
           <>
             <h1 className="t-h2">Audit a company</h1>
-            <p className="mt-2 soft">Add whatever you have. One item is enough, but the report is stronger with all three.</p>
+            <p className="mt-2 soft">Add whatever you have. Fill in one tab or all three. They go into the same report.</p>
 
             <form onSubmit={run} className="mt-8">
               <div className="grid gap-5 sm:grid-cols-2">
@@ -157,14 +158,18 @@ export default function Dashboard() {
                   <span className="mt-1 block t-small muted">Jobs, housing and finance have stricter rules on wording.</span></label>
               </div>
 
-              <section className="mt-10 border-t pt-8" style={{ borderColor: "var(--rule)" }}>
+              <div className="mt-10">
+                <Tabs label="Material to audit" tabs={[
+                  { key: "website", label: url.trim() ? "Website (1)" : "Website", content: (
+              <section>
                 <h2 className="t-h3">Website</h2>
                 <label className="mt-3 block"><span className="lbl">Address</span>
                   <input className="field" inputMode="url" placeholder="example.com" value={url} onChange={(e) => setUrl(e.target.value)} autoCapitalize="none" spellCheck={false} /></label>
                 <p className="mt-1 t-small muted">FairCheck reads the home page and up to five main pages.</p>
               </section>
-
-              <section className="mt-10 border-t pt-8" style={{ borderColor: "var(--rule)" }}>
+                  ) },
+                  { key: "ads", label: ads.length ? `Adverts (${ads.length})` : "Adverts", content: (
+              <section>
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <h2 className="t-h3">Adverts</h2>
                   {ads.length < 10 && <button type="button" className="btn btn-secondary btn-sm" onClick={addAd}>Add an advert</button>}
@@ -181,8 +186,9 @@ export default function Dashboard() {
                   </fieldset>
                 ))}
               </section>
-
-              <section className="mt-10 border-t pt-8" style={{ borderColor: "var(--rule)" }} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); void readFiles([...e.dataTransfer.files].slice(0, 10 - docs.length)); }}>
+                  ) },
+                  { key: "sales", label: docs.length ? `Sales material (${docs.length})` : "Sales material", content: (
+              <section onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); void readFiles([...e.dataTransfer.files].slice(0, 10 - docs.length)); }}>
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <h2 className="t-h3">Sales material</h2>
                   {docs.length < 10 && (
@@ -204,6 +210,9 @@ export default function Dashboard() {
                   </fieldset>
                 ))}
               </section>
+                  ) },
+                ]} />
+              </div>
 
               {error && <p role="alert" className="mt-8 rounded px-4 py-3" style={{ background: "var(--high-bg)", color: "var(--high)" }}>{error}</p>}
               <div className="mt-8 flex flex-wrap items-center gap-4 border-t pt-6" style={{ borderColor: "var(--rule)" }}>

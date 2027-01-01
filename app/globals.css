@@ -236,6 +236,30 @@ a {
   box-shadow: 0 0 0 1px var(--rule-strong);
 }
 
+/* Tabs: one line of labels that wraps on a phone, so none is ever hidden. */
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.6rem;
+  border-bottom: 1px solid var(--rule-strong);
+}
+.tabs > button {
+  padding: 10px 0;
+  margin-bottom: -1px;
+  border-bottom: 3px solid transparent;
+  color: var(--ink-2);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.tabs > button:hover {
+  color: var(--ink);
+}
+.tabs > button[aria-selected="true"] {
+  color: var(--ink);
+  font-weight: 700;
+  border-bottom-color: var(--ink);
+}
+
 .panel {
   background: var(--paper);
   border: 1px solid var(--rule);
