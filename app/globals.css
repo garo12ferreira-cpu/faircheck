@@ -236,6 +236,28 @@ a {
   box-shadow: 0 0 0 1px var(--rule-strong);
 }
 
+/* Site pages, styled like the tabs below. */
+.nav-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.5rem;
+}
+.nav-tabs > a {
+  padding: 8px 0;
+  border-bottom: 3px solid transparent;
+  color: var(--ink-2);
+  text-decoration: none;
+  white-space: nowrap;
+}
+.nav-tabs > a:hover {
+  color: var(--ink);
+}
+.nav-tabs > a[aria-current="page"] {
+  color: var(--ink);
+  font-weight: 700;
+  border-bottom-color: var(--ink);
+}
+
 /* Tabs: one line of labels that wraps on a phone, so none is ever hidden. */
 .tabs {
   display: flex;

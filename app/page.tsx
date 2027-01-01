@@ -1,7 +1,6 @@
 import Link from "next/link";
-import { Show, SignInButton, SignUpButton, UserButton } from "@clerk/nextjs";
 
-import { Logo } from "@/components/Logo";
+import { Site, Start } from "@/components/Site";
 import { Tabs } from "@/components/Tabs";
 
 const NOTES = [
@@ -23,30 +22,9 @@ const PARTS = [
   ["Rules and standards", "The law, accessibility standard or platform policy involved, and where it applies."],
 ];
 
-function Start({ label }: { label: string }) {
-  return (
-    <>
-      <Show when="signed-out"><SignUpButton mode="modal"><button type="button" className="btn btn-primary">{label}</button></SignUpButton></Show>
-      <Show when="signed-in"><Link href="/dashboard" className="btn btn-primary">{label}</Link></Show>
-    </>
-  );
-}
-
 export default function Landing() {
   return (
-    <div className="min-h-screen">
-      <header className="border-b" style={{ borderColor: "var(--rule)" }}>
-        <nav className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-6 py-4">
-          <Logo />
-          <div className="flex items-center gap-2">
-            <Link href="/sample" className="btn btn-quiet hidden sm:inline-flex">Sample report</Link>
-            <Show when="signed-out"><SignInButton mode="modal"><button type="button" className="btn btn-secondary btn-sm">Sign in</button></SignInButton></Show>
-            <Show when="signed-in"><Link href="/dashboard" className="btn btn-primary btn-sm">Dashboard</Link><UserButton /></Show>
-          </div>
-        </nav>
-      </header>
-
-      <main>
+    <Site>
         <section className="mx-auto grid max-w-6xl gap-12 px-6 pb-20 pt-16 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:items-center lg:pt-24">
           <div className="max-w-xl">
             <h1 className="t-display">Find out what is costing you clients.</h1>
@@ -95,13 +73,6 @@ export default function Landing() {
           <p className="mt-4 max-w-[62ch] soft">Fixed checks run first and give the same answer every time. Then an AI reviewer reads for tone and context. Its findings count only if the words it quotes really are in your material.</p>
           <div className="mt-8"><Start label="Start an audit" /></div>
         </section>
-      </main>
-
-      <footer className="border-t" style={{ borderColor: "var(--rule)" }}>
-        <div className="mx-auto flex max-w-6xl flex-col gap-2 px-6 py-8 t-small muted sm:flex-row sm:justify-between">
-          <p>FairCheck, built by Gabriel Ferreira.</p><p>FairCheck points out risks. It isn&apos;t legal advice.</p>
-        </div>
-      </footer>
-    </div>
+    </Site>
   );
 }
