@@ -1,22 +1,24 @@
 # FairCheck
 
-**Catch bias in your code before it ships.**
+**Find out what is costing you clients.**
 
-FairCheck is a bias checker for developers. Paste or drop in your work and it shows you, line by line, where it could treat people unfairly and how to fix each problem.
+FairCheck audits a company's website, adverts and sales material for bias and other flaws that make buyers leave. It writes a detailed report: where each problem is, why it loses clients, and how to fix it.
 
-| What you scan | What it looks for |
-|---|---|
-| **Code** | Decisions that branch on gender, race, age, disability and other protected traits · proxies such as ZIP codes and graduation year · ML models trained on protected columns · gender stored as a boolean, binary-only gender options, gendered defaults · name validation that rejects accents, apostrophes and one-letter names |
-| **UI text & names** | Forms with only Male/Female, Mr/Mrs-only titles, required surnames · non-inclusive wording in copy, docs, comments and identifiers (whitelist/blacklist, master/slave, sanity check, "the user… he", ableist slang) |
-| **Datasets (CSV)** | Under-represented and dominant groups · outcome gaps measured with the four-fifths rule · missing demographic data · proxy columns · protected columns that would leak into training |
+| Material | Input | Examples of what it checks |
+|---|---|---|
+| **Website** | An address. The home page and up to five main pages are read | Contact routes, dead links, phone setup, accessibility, privacy and tracking, exclusionary forms and wording, unsupported claims |
+| **Adverts** | Text and audience settings | Claims, platform limits and policies, discriminatory targeting, missing call to action |
+| **Sales material** | PDF, Word, PowerPoint or pasted text | Assumptions about the buyer, missing proof, leftover blanks, no next step |
 
 ## How it works
 
-1. **Rule engine** (`lib/scanner/`): fast, deterministic checks that run on every scan. They're pure TypeScript, with no network calls, and covered by tests.
-2. **AI review** (`lib/ai-review.ts`): GPT-4o reads the same input with the rule hits attached. It adds problems the rules can't see, marks rule hits that are clearly harmless in context (e.g. a legal minimum-age check), and writes a short summary. Output is forced into a JSON schema. If the AI call fails, the scan still returns rule-based results.
-3. **Report** (`components/ReportView.tsx`): risk level, findings with severity, line numbers, explanation and fix, an annotated code view, per-group charts for datasets, and a Markdown export for pull requests.
+1. **Fixed checks** (`lib/audit/`). Deterministic TypeScript: the same input always gives the same report. Checks that depend on something being *missing* are skipped when a page has too little content to judge.
+2. **AI review** (`lib/audit/ai-review.ts`). An OpenAI model adds issues that need judgement and sets aside wording findings that are harmless in context. A finding is kept only if its quotation appears word for word in the material.
+3. **Report** (`lib/audit/report-html.ts`). One renderer for the app, the download and the PDF.
 
-**Privacy:** CSV files are parsed in the browser. Only column names, group counts and outcome rates are sent to the server and the AI, never the rows themselves.
+If the AI review fails, the report still contains the fixed checks and says so.
+
+**Limits.** Most wording rules are English. Spanish, Portuguese, French and German have a small set of bias rules, and other languages get structural checks plus the AI review. Pages built entirely in the browser cannot be read. FairCheck points out risks. It is not legal advice.
 
 ## Getting started
 
@@ -26,64 +28,20 @@ cp .env.example .env.local   # then fill in the values
 npm run dev                  # http://localhost:3000
 ```
 
-### Environment variables
-
 | Variable | Needed for |
 |---|---|
-| `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY` | Sign-in (Clerk) |
-| `OPENAI_API_KEY` | AI review (optional: without it you get rule-based results only) |
-| `OPENAI_MODEL` | Optional, defaults to `gpt-4o` |
-| `NEXT_PUBLIC_SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | Saving scan history (optional) |
+| `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY` | Sign-in |
+| `OPENAI_API_KEY`, `OPENAI_MODEL` | AI review (optional, model defaults to `gpt-4o`) |
+| `NEXT_PUBLIC_SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | Saved history (optional) |
 
-### Database
+History uses the existing `audits` table, with the report stored as JSON in `result`. No migration is needed.
 
-FairCheck reuses the existing `audits` table. The full report is stored as JSON in `result`, so no migration is needed. Older audits still show up in History as plain text. For a fresh project:
+## Tests
 
-```sql
-create table if not exists audits (
-  id uuid primary key default gen_random_uuid(),
-  user_id text not null,
-  user_email text,
-  input_text text,
-  result text,
-  bias_score text,
-  created_at timestamptz not null default now()
-);
-create index if not exists audits_user_created on audits (user_id, created_at desc);
-alter table audits enable row level security;  -- only the server (service role) reads and writes
-```
+`npm test` runs the labelled cases in `tests/cases.ts`, plus tests for the crawler, file reading, the report and the AI merge. About half the labelled cases are harmless lookalikes that must *not* be flagged.
 
-## Scripts
+## Adding a check
 
-```bash
-npm run dev     # local dev server
-npm test        # rule engine + report tests
-npm run lint
-npm run build
-```
+Wording rules live in `lib/audit/copy-rules.ts`, website checks in `website.ts`, advert and sales checks in `materials.ts`. Give each one a reason in terms of lost clients, a fix, and two cases in `tests/cases.ts`: one it must catch and one lookalike it must ignore. Citations come from `authorities.ts`, where each entry states its scope.
 
-## Project layout
-
-```
-app/
-  page.tsx               landing page
-  dashboard/page.tsx     scanner + history
-  api/scan/route.ts      runs rules + AI review, saves the report
-  api/history/route.ts   list / delete your scans
-lib/
-  scanner/               rule engine (code, language, dataset), examples
-  ai-review.ts           OpenAI structured review
-  build-report.ts        merges rules + AI into one report
-  report-markdown.ts     Markdown export
-components/              ReportView, DatasetCharts, Logo
-proxy.ts                 Clerk auth (Next.js 16 renamed middleware.ts to proxy.ts)
-tests/                   node:test suites, run with tsx
-```
-
-## Adding a rule
-
-Code rules live in `lib/scanner/code-rules.ts`, wording rules in `lib/scanner/language-rules.ts`. Each rule returns a title, an explanation of the harm, and a concrete fix. Add a test in `tests/scanner.test.ts` for what it should catch **and** for lookalikes it should ignore.
-
----
-
-FairCheck flags risks to review; it isn't legal advice. Built by Gabriel Ferreira.
+Built by Gabriel Ferreira.
